@@ -1,4 +1,4 @@
-import type { GetCommitsParams, GetSemverTagsParams } from '@conventional-changelog/git-client';
+import type { ConventionalGitClient, GetCommitsParams, GetSemverTagsParams } from '@conventional-changelog/git-client';
 import type { ChangelogPresetOptions, ExecOpts, Package } from '@lerna-lite/core';
 import { type Logger } from '@lerna-lite/npmlog';
 import type { Options as WriterOptions } from 'conventional-changelog-writer';
@@ -30,6 +30,8 @@ export type ChangelogPresetConfig = string | ChangelogPresetOptions;
 
 export interface BaseChangelogOptions {
   changelogPreset?: ChangelogPresetConfig;
+  /** git client to reuse between calls, defaults to a new client in the current working directory */
+  gitClient?: ConventionalGitClient;
   rootPath?: string;
   tagPrefix?: string;
 }
@@ -79,6 +81,8 @@ export interface UpdateChangelogOption {
   changelogIncludeCommitsGitAuthor?: boolean | string;
   changelogIncludeCommitsClientLogin?: boolean | string;
   commitsSinceLastRelease?: RemoteCommit[];
+  /** git client to reuse between calls, defaults to a new client in the current working directory */
+  gitClient?: ConventionalGitClient;
   rootPath?: string;
   tagPrefix?: string;
   version?: string;

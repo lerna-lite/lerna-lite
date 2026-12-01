@@ -6,6 +6,7 @@ import { getPrerelease, increment } from 'verkit';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import yargParser from 'yargs-parser';
 
+import { CachedTagsGitClient } from '../conventional-commits/cached-tags-git-client.js';
 import { recommendVersion } from '../conventional-commits/recommend-version.js';
 import { updateChangelog } from '../conventional-commits/update-changelog.js';
 import { VersionCommand } from '../version-command.js';
@@ -113,6 +114,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId: undefined,
@@ -122,6 +124,7 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           prereleaseId: undefined,
@@ -145,6 +148,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId,
@@ -154,6 +158,7 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
         });
@@ -173,6 +178,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId,
@@ -182,6 +188,7 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
         });
@@ -201,6 +208,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId,
@@ -210,6 +218,7 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
         });
@@ -231,6 +240,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prerelease: undefined,
@@ -240,6 +250,7 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
         });
@@ -268,6 +279,7 @@ describe('version --conventional-commits', () => {
       const cwd = await initFixture('independent');
       const changelogOpts = {
         changelogPreset: 'foo-bar',
+        gitClient: expect.any(CachedTagsGitClient),
         rootPath: cwd,
         tagPrefix: 'v',
         prereleaseId: undefined,
@@ -303,6 +315,7 @@ describe('version --conventional-commits', () => {
 
       const changelogOpts = {
         changelogPreset: undefined,
+        gitClient: expect.any(CachedTagsGitClient),
         rootPath: cwd,
         tagPrefix: 'v',
         prereleaseId: undefined,
@@ -341,6 +354,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId: undefined,
@@ -350,6 +364,7 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           prereleaseId: undefined,
@@ -373,6 +388,7 @@ describe('version --conventional-commits', () => {
           'independent',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId: undefined,
@@ -382,11 +398,24 @@ describe('version --conventional-commits', () => {
         );
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version }), 'independent', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           prereleaseId: undefined,
         });
       });
+    });
+
+    it('should share a single git client between version recommendations and changelogs', async () => {
+      const cwd = await initFixture('independent');
+
+      await new VersionCommand(createArgv(cwd, '--conventional-commits'));
+
+      const gitClients = [...(recommendVersion as Mock).mock.calls, ...(updateChangelog as Mock).mock.calls].map(
+        ([, , options]) => options.gitClient
+      );
+      expect(gitClients).toHaveLength(versionBumps.size * 2);
+      expect(new Set(gitClients).size).toBe(1);
     });
   });
 
@@ -414,6 +443,7 @@ describe('version --conventional-commits', () => {
           'fixed',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId: undefined,
@@ -424,6 +454,7 @@ describe('version --conventional-commits', () => {
 
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version: '2.0.0' }), 'fixed', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           prereleaseId: undefined,
@@ -438,6 +469,7 @@ describe('version --conventional-commits', () => {
         'root',
         {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           version: '2.0.0',
@@ -469,6 +501,7 @@ describe('version --conventional-commits', () => {
           'fixed',
           {
             changelogPreset: undefined,
+            gitClient: expect.any(CachedTagsGitClient),
             rootPath: cwd,
             tagPrefix: 'v',
             prereleaseId: 'alpha',
@@ -479,6 +512,7 @@ describe('version --conventional-commits', () => {
 
         expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version: '2.0.0-alpha.0' }), 'fixed', {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
         });
@@ -492,6 +526,7 @@ describe('version --conventional-commits', () => {
         'root',
         {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           version: '2.0.0-alpha.0',
@@ -504,6 +539,7 @@ describe('version --conventional-commits', () => {
       const cwd = await initFixture('normal');
       const changelogOpts = {
         changelogPreset: 'baz-qux',
+        gitClient: expect.any(CachedTagsGitClient),
         rootPath: cwd,
         tagPrefix: 'dragons-are-awesome',
         prereleaseId: undefined,
@@ -575,6 +611,7 @@ describe('version --conventional-commits', () => {
 
     const changelogOpts = {
       changelogPreset: undefined,
+      gitClient: expect.any(CachedTagsGitClient),
       rootPath: cwd,
       tagPrefix: 'v',
       prereleaseId: undefined,
@@ -618,6 +655,7 @@ describe('version --conventional-commits', () => {
         'fixed',
         {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           prereleaseId: undefined,
@@ -628,6 +666,7 @@ describe('version --conventional-commits', () => {
 
       expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version: '0.1.1' }), 'fixed', {
         changelogPreset: undefined,
+        gitClient: expect.any(CachedTagsGitClient),
         rootPath: cwd,
         tagPrefix: 'v',
         prereleaseId: undefined,
@@ -654,6 +693,7 @@ describe('version --conventional-commits', () => {
         'fixed',
         {
           changelogPreset: undefined,
+          gitClient: expect.any(CachedTagsGitClient),
           rootPath: cwd,
           tagPrefix: 'v',
           prereleaseId: undefined,
@@ -664,6 +704,7 @@ describe('version --conventional-commits', () => {
 
       expect(updateChangelog).toHaveBeenCalledWith(expect.objectContaining({ name, version: '0.2.0' }), 'fixed', {
         changelogPreset: undefined,
+        gitClient: expect.any(CachedTagsGitClient),
         rootPath: cwd,
         tagPrefix: 'v',
         prereleaseId: undefined,

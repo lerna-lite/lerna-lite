@@ -26,11 +26,12 @@ export async function recommendVersion(
   },
   premajorVersionBump?: 'default' | 'force-patch'
 ): Promise<string | null> {
-  const { changelogPreset, rootPath, tagPrefix, prereleaseId, conventionalBumpPrerelease, buildMetadata } = recommendationOptions;
+  const { changelogPreset, gitClient, rootPath, tagPrefix, prereleaseId, conventionalBumpPrerelease, buildMetadata } =
+    recommendationOptions;
 
   log.silly(type, 'for %s at %s', pkg.name, pkg.location);
 
-  const bumper = new Bumper();
+  const bumper = new Bumper(gitClient);
 
   // 'new' preset API
   const changelogConfig = await GetChangelogConfig.getChangelogConfig(changelogPreset, rootPath);
