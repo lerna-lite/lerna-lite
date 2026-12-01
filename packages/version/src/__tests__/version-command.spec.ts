@@ -1155,6 +1155,27 @@ describe('VersionCommand', () => {
     expect(patch).toMatchSnapshot();
   });
 
+  it('versions both packages when a file moves from one package to another', async () => {
+    const testDir = await initFixture('normal');
+
+    await outputFile(join(testDir, 'packages/package-4/shared.js'), 'module.exports = "shared";');
+    await gitAdd(testDir, '.');
+    await gitCommit(testDir, 'feat: add shared module');
+    await gitTag(testDir, 'v1.0.0');
+
+    await fsPromises.rename(join(testDir, 'packages/package-4/shared.js'), join(testDir, 'packages/package-1/shared.js'));
+    await gitAdd(testDir, '.');
+    await gitCommit(testDir, 'refactor: move shared module');
+
+    (collectUpdates as Mock).mockImplementationOnce(collectUpdatesActual);
+
+    await new VersionCommand(createArgv(testDir, '--bump', 'patch', '--yes'));
+
+    const changedFiles = await showCommit(testDir, '--name-only');
+    expect(changedFiles).toContain('packages/package-1/package.json');
+    expect(changedFiles).toContain('packages/package-4/package.json');
+  });
+
   describe('with relative file: specifiers', () => {
     const setupChanges = async (cwd: string, pkgRoot = 'packages') => {
       await gitTag(cwd, 'v1.0.0');

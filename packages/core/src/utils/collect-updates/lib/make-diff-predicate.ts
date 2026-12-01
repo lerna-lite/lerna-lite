@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { globSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, posix, relative } from 'node:path';
 
 import { log } from '@lerna-lite/npmlog';
 import zeptomatch from 'zeptomatch';
@@ -84,18 +84,17 @@ export function makeDiffPredicate(
     log.info('ignoring diff in paths matching', ignorePatterns.join(' '));
   }
 
+  let repositoryDiff: RepositoryDiff | undefined;
+
   return function hasDiffSinceThatIsntIgnored(node: PackageGraphNode) {
-    let hasDiff = true;
-    const diff = diffSinceIn(committish, node.location, execOpts, diffOpts);
+    repositoryDiff ??= diffRepositorySince(committish, execOpts);
+    let changedFiles = diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts);
+    let hasDiff = changedFiles.length > 0;
 
-    if (diff === '') {
+    if (!hasDiff) {
       log.silly('', 'no diff found in %s', node.name);
-      hasDiff = false;
-    }
-
-    if (hasDiff) {
-      log.silly('found diff in', diff);
-      let changedFiles = diff.split('\n');
+    } else {
+      log.silly('found diff in', changedFiles.join('\n'));
 
       if (ignoreFilters.size) {
         changedFiles = changedFiles.filter((file) => {
@@ -142,33 +141,67 @@ export function makeDiffPredicate(
   };
 }
 
+interface RepositoryDiff {
+  /** path of the project root (`execOpts.cwd`) relative to the git repository root, e.g. "" or "js/" */
+  rootPrefix: string;
+  /** files changed since the committish, relative to the git repository root */
+  changedFiles: string[];
+}
+
 /**
+ * Lists the files changed since a committish in the whole git repository, with a single `git diff` for all the packages.
  * @param {string} committish
- * @param {string} location
- * @param {import("@lerna/child-process").ExecOpts} execOpts
+ * @param {ExecOpts} execOpts
  */
-function diffSinceIn(committish: string, location: string, execOpts: ExecOpts, diffOpts: { independentSubpackages?: boolean }) {
-  const args = ['diff', '--name-only', committish];
+function diffRepositorySince(committish: string, execOpts: ExecOpts): RepositoryDiff {
+  const rootPrefix = execSync('git', ['rev-parse', '--show-prefix'], execOpts);
+  // file paths must stay relative to the repository root to be matched with package locations, and renames are listed
+  // as a deleted and an added file, so that a file moved between two packages is a change in both packages
+  const diff = execSync('git', ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish], execOpts);
+
+  return { rootPrefix, changedFiles: diff.split('\0').filter(Boolean) };
+}
+
+/**
+ * Returns the changed files located in a package, like `git diff --name-only <committish> -- <location>` would.
+ * @param {RepositoryDiff} repositoryDiff
+ * @param {string} location
+ * @param {ExecOpts} execOpts
+ * @param {object} diffOpts - options for diff
+ * @param {boolean} diffOpts.independentSubpackages - whether to exclude the changes of nested packages
+ */
+function diffSinceIn(
+  repositoryDiff: RepositoryDiff,
+  location: string,
+  execOpts: ExecOpts,
+  diffOpts: { independentSubpackages?: boolean }
+): string[] {
   const formattedLocation = slash(relative(execOpts.cwd, location));
+  log.silly('checking diff', formattedLocation);
 
-  if (formattedLocation) {
-    // avoid same-directory path.relative() === ""
-    let independentSubpackages: string[] = [];
-
-    // optionally exclude sub-packages
-    if (diffOpts?.independentSubpackages) {
-      independentSubpackages = globSync('**/*/package.json', {
-        cwd: formattedLocation,
-        exclude: ['**/node_modules/**'],
-      }).map((file) => `:^${formattedLocation}/${dirname(file)}`);
-    }
-
-    // avoid same-directory path.relative() === ""
-    args.push('--', formattedLocation, ...independentSubpackages);
+  // avoid same-directory path.relative() === ""
+  if (!formattedLocation) {
+    return repositoryDiff.changedFiles;
   }
 
-  log.silly('checking diff', formattedLocation);
-  return execSync('git', args, execOpts);
+  const packagePath = posix.join(repositoryDiff.rootPrefix, formattedLocation);
+
+  // optionally exclude sub-packages
+  const subpackagePaths = diffOpts?.independentSubpackages
+    ? globSync('**/*/package.json', {
+        cwd: formattedLocation,
+        exclude: ['**/node_modules/**'],
+      }).map((file) => posix.join(packagePath, slash(dirname(file))))
+    : [];
+
+  return repositoryDiff.changedFiles.filter(
+    (file) => isInDirectory(file, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(file, subpackagePath))
+  );
+}
+
+/** Matches a path like a git pathspec of a directory, "." being the repository root */
+function isInDirectory(file: string, directory: string): boolean {
+  return directory === '.' || file === directory || file.startsWith(`${directory}/`);
 }
 
 /**
