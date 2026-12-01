@@ -5,7 +5,7 @@ import type { Package } from '@lerna-lite/core';
 import { Project } from '@lerna-lite/core';
 import { gitAdd, gitCommit, gitTag, initFixtureFactory } from '@lerna-test/helpers';
 import serializeChangelog from '@lerna-test/helpers/serializers/serialize-changelog.js';
-import { beforeEach, describe, expect, it, test } from 'vitest';
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 
 import { applyBuildMetadata } from '../../conventional-commits/apply-build-metadata.js';
 import { recommendVersion } from '../../conventional-commits/recommend-version.js';
@@ -565,6 +565,28 @@ describe('conventional-commits', () => {
       const config = await GetChangelogConfig.getChangelogConfig('./scripts/local-preset-template', cwd);
 
       expect(config.writer?.template).toBeTypeOf('function');
+    });
+
+    it('shares a single preset resolution between concurrent calls', async () => {
+      const cwd = await initFixture('fixed');
+      GetChangelogConfig.cfgCache.clear();
+      const resolveConfigSpy = vi.spyOn(GetChangelogConfig, 'resolveConfigPromise');
+
+      const [config1, config2] = await Promise.all([
+        GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
+        GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
+      ]);
+
+      expect(config1).toBe(config2);
+      expect(resolveConfigSpy).toHaveBeenCalledTimes(1);
+      resolveConfigSpy.mockRestore();
+    });
+
+    it('does not cache a failed preset resolution', async () => {
+      const cwd = await initFixture('fixed');
+
+      await expect(GetChangelogConfig.getChangelogConfig('garbage', cwd)).rejects.toThrow('Unable to load conventional-changelog preset');
+      expect(GetChangelogConfig.cfgCache.has('garbage{}')).toBe(false);
     });
 
     it('supports preset writers without a template', async () => {

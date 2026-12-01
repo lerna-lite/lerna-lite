@@ -64,7 +64,7 @@ function normalizeWriterConfig(config: ChangelogConfig): ChangelogConfig {
 }
 
 export class GetChangelogConfig {
-  static cfgCache = new Map<string, any>();
+  static cfgCache = new Map<string, Promise<ChangelogConfig>>();
 
   static isFunction(config: ChangelogConfig) {
     return (
@@ -107,6 +107,9 @@ export class GetChangelogConfig {
   }
 
   /**
+   * Resolve (and cache) the changelog preset config.
+   * The pending promise is cached so that concurrent callers share a single preset resolution,
+   * a failed resolution is evicted from the cache so that it can be retried.
    * @param {ChangelogPresetConfig} [changelogPreset]
    * @param {string} [rootPath]
    */
@@ -117,75 +120,80 @@ export class GetChangelogConfig {
     const presetName = typeof changelogPreset === 'string' ? changelogPreset : changelogPreset.name;
     const presetConfig = typeof changelogPreset === 'object' ? changelogPreset : ({} as ChangelogPresetConfig);
     const cacheKey = `${presetName}${presetConfig ? JSON.stringify(presetConfig) : ''}`;
-    let config: ChangelogConfig | Promise<ChangelogConfig> = GetChangelogConfig.cfgCache.get(cacheKey);
+    let config = GetChangelogConfig.cfgCache.get(cacheKey);
 
     if (!config) {
-      let presetPackageName = presetName as string;
-
-      // https://github.com/npm/npm-package-arg#result-object
-      const parsed: any = npa(presetPackageName, rootPath);
-
-      log.verbose('getChangelogConfig', 'using preset %j', presetPackageName);
-      log.silly('npa', parsed);
-
-      if (parsed.type === 'directory') {
-        if (parsed.raw[0] === '@') {
-          // npa parses scoped subpath reference as a directory
-          parsed.name = parsed.raw;
-          parsed.scope = parsed.raw.substring(0, parsed.raw.indexOf('/'));
-          // un-scoped subpath shorthand handled in first catch block
-        } else {
-          presetPackageName = parsed.fetchSpec;
-        }
-      } else if (parsed.type === 'git' && parsed.hosted?.default === 'shortcut') {
-        // probably a shorthand subpath, e.g. 'foo/bar'
-        parsed.name = parsed.raw;
-      }
-
-      // Maybe it doesn't need an implicit 'conventional-changelog-' prefix?
-      try {
-        config = await this.resolveConfigPromise(presetPackageName, presetConfig);
-
-        GetChangelogConfig.cfgCache.set(cacheKey, config);
-
-        // early exit, yay
-        return Promise.resolve(config);
-      } catch (err: any) {
-        log.verbose('getChangelogConfig', err.message);
-        log.info('getChangelogConfig', 'Auto-prefixing conventional-changelog preset %j', presetName);
-
-        // probably a deep shorthand subpath :P
-        parsed.name = parsed.raw;
-      }
-
-      if (parsed.name.indexOf('conventional-changelog-') < 0) {
-        // implicit 'conventional-changelog-' prefix
-        const parts = parsed.name.split('/');
-        const start = parsed.scope ? 1 : 0;
-
-        //        foo =>        conventional-changelog-foo
-        // @scope/foo => @scope/conventional-changelog-foo
-        parts.splice(start, 1, `conventional-changelog-${parts[start]}`);
-
-        // _technically_ supports 'foo/lib/bar.js', but that's gross
-        presetPackageName = parts.join('/');
-      }
-
-      try {
-        config = await this.resolveConfigPromise(presetPackageName, presetConfig);
-        GetChangelogConfig.cfgCache.set(cacheKey, config);
-      } catch (err: any) {
-        log.warn('getChangelogConfig', err.message);
-
-        throw new ValidationError(
-          'EPRESET',
-          `Unable to load conventional-changelog preset "${presetName}"${
-            presetName !== presetPackageName ? ` (${presetPackageName})` : ''
-          }`
-        );
-      }
+      config = this.loadChangelogConfig(presetName, presetConfig, rootPath);
+      GetChangelogConfig.cfgCache.set(cacheKey, config);
+      config.catch(() => GetChangelogConfig.cfgCache.delete(cacheKey));
     }
 
-    return Promise.resolve(config);
+    return config;
+  }
+
+  static async loadChangelogConfig(
+    presetName: string,
+    presetConfig: ChangelogPresetConfig,
+    rootPath?: string
+  ): Promise<ChangelogConfig> {
+    let presetPackageName = presetName;
+
+    // https://github.com/npm/npm-package-arg#result-object
+    const parsed: any = npa(presetPackageName, rootPath);
+
+    log.verbose('getChangelogConfig', 'using preset %j', presetPackageName);
+    log.silly('npa', parsed);
+
+    if (parsed.type === 'directory') {
+      if (parsed.raw[0] === '@') {
+        // npa parses scoped subpath reference as a directory
+        parsed.name = parsed.raw;
+        parsed.scope = parsed.raw.substring(0, parsed.raw.indexOf('/'));
+        // un-scoped subpath shorthand handled in first catch block
+      } else {
+        presetPackageName = parsed.fetchSpec;
+      }
+    } else if (parsed.type === 'git' && parsed.hosted?.default === 'shortcut') {
+      // probably a shorthand subpath, e.g. 'foo/bar'
+      parsed.name = parsed.raw;
+    }
+
+    // Maybe it doesn't need an implicit 'conventional-changelog-' prefix?
+    try {
+      // early exit, yay
+      return await this.resolveConfigPromise(presetPackageName, presetConfig);
+    } catch (err: any) {
+      log.verbose('getChangelogConfig', err.message);
+      log.info('getChangelogConfig', 'Auto-prefixing conventional-changelog preset %j', presetName);
+
+      // probably a deep shorthand subpath :P
+      parsed.name = parsed.raw;
+    }
+
+    if (parsed.name.indexOf('conventional-changelog-') < 0) {
+      // implicit 'conventional-changelog-' prefix
+      const parts = parsed.name.split('/');
+      const start = parsed.scope ? 1 : 0;
+
+      //        foo =>        conventional-changelog-foo
+      // @scope/foo => @scope/conventional-changelog-foo
+      parts.splice(start, 1, `conventional-changelog-${parts[start]}`);
+
+      // _technically_ supports 'foo/lib/bar.js', but that's gross
+      presetPackageName = parts.join('/');
+    }
+
+    try {
+      return await this.resolveConfigPromise(presetPackageName, presetConfig);
+    } catch (err: any) {
+      log.warn('getChangelogConfig', err.message);
+
+      throw new ValidationError(
+        'EPRESET',
+        `Unable to load conventional-changelog preset "${presetName}"${
+          presetName !== presetPackageName ? ` (${presetPackageName})` : ''
+        }`
+      );
+    }
   }
 }

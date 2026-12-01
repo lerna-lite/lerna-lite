@@ -129,6 +129,26 @@ describe('version --conventional-commits', () => {
       });
     });
 
+    it('should recommend versions concurrently while keeping them in package order', async () => {
+      const packageNames = [...versionBumps.keys()];
+      const resolvedNames: string[] = [];
+      packageNames.forEach(() =>
+        (recommendVersion as Mock).mockImplementationOnce(async ({ name }) => {
+          // the first packages take the longest to resolve
+          await new Promise((resolve) => setTimeout(resolve, (packageNames.length - packageNames.indexOf(name)) * 10));
+          resolvedNames.push(name);
+          return versionBumps.get(name);
+        })
+      );
+      const cwd = await initFixture('independent');
+
+      const command = new VersionCommand(createArgv(cwd, '--conventional-commits', '--concurrency', '6'));
+      await command;
+
+      expect(resolvedNames).toEqual([...packageNames].reverse());
+      expect([...(command.updatesVersions?.entries() ?? [])]).toEqual([...versionBumps.entries()]);
+    });
+
     it('should guess prerelease version bumps and generate CHANGELOG', async () => {
       prereleaseVersionBumps.forEach((bump) => (recommendVersion as Mock).mockResolvedValueOnce(bump));
       const cwd = await initFixture('prerelease-independent');
