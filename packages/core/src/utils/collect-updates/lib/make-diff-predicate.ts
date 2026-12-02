@@ -84,11 +84,24 @@ export function makeDiffPredicate(
     log.info('ignoring diff in paths matching', ignorePatterns.join(' '));
   }
 
-  let repositoryDiff: RepositoryDiff | undefined;
+  let repositoryDiff: RepositoryDiff | null | undefined;
 
   return function hasDiffSinceThatIsntIgnored(node: PackageGraphNode) {
-    repositoryDiff ??= diffRepositorySince(committish, execOpts);
-    let changedFiles = diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts);
+    if (repositoryDiff === undefined) {
+      try {
+        repositoryDiff = diffRepositorySince(committish, execOpts);
+      } catch (err) {
+        if (!isMaxBufferError(err)) {
+          throw err;
+        }
+        log.verbose('diff', 'repository-wide diff exceeded maxBuffer; falling back to per-package diff');
+        repositoryDiff = null;
+      }
+    }
+
+    let changedFiles = repositoryDiff
+      ? diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts)
+      : diffPackageSince(committish, node.location, execOpts, diffOpts);
     let hasDiff = changedFiles.length > 0;
 
     if (!hasDiff) {
@@ -148,6 +161,23 @@ interface RepositoryDiff {
   changedFiles: string[];
 }
 
+function isMaxBufferError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOBUFS';
+}
+
+function gitDiffArgs(committish: string): string[] {
+  // file paths must stay relative to the repository root to be matched with package locations, and renames are listed
+  // as a deleted and an added file, so that a file moved between two packages is a change in both packages
+  return ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'];
+}
+
+function findSubpackageDirs(formattedLocation: string): string[] {
+  return globSync('**/*/package.json', {
+    cwd: formattedLocation,
+    exclude: ['**/node_modules/**'],
+  }).map((file) => slash(dirname(file)));
+}
+
 /**
  * Lists the files changed since a committish in the whole git repository, with a single `git diff` for all the packages.
  * @param {string} committish
@@ -155,15 +185,36 @@ interface RepositoryDiff {
  */
 function diffRepositorySince(committish: string, execOpts: ExecOpts): RepositoryDiff {
   const rootPrefix = execSync('git', ['rev-parse', '--show-prefix'], execOpts);
-  // file paths must stay relative to the repository root to be matched with package locations, and renames are listed
-  // as a deleted and an added file, so that a file moved between two packages is a change in both packages
-  const diff = execSync(
-    'git',
-    ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'],
-    execOpts
-  );
+  const diff = execSync('git', gitDiffArgs(committish), execOpts);
 
   return { rootPrefix, changedFiles: diff.split('\0').filter(Boolean) };
+}
+
+/**
+ * Fallback for when the repository-wide diff overflows `maxBuffer`: runs a scoped `git diff` for a single package.
+ */
+function diffPackageSince(
+  committish: string,
+  location: string,
+  execOpts: ExecOpts,
+  diffOpts: { independentSubpackages?: boolean }
+): string[] {
+  const formattedLocation = slash(relative(execOpts.cwd, location));
+  log.silly('checking diff', formattedLocation);
+
+  const args = gitDiffArgs(committish);
+
+  if (formattedLocation) {
+    const subpackageExclusions = diffOpts?.independentSubpackages
+      ? findSubpackageDirs(formattedLocation).map((dir) => `:^${posix.join(formattedLocation, dir)}`)
+      : [];
+    args.push(formattedLocation, ...subpackageExclusions);
+  } else {
+    args.push('.');
+  }
+
+  const diff = execSync('git', args, execOpts);
+  return diff.split('\0').filter(Boolean);
 }
 
 /**
@@ -192,10 +243,7 @@ function diffSinceIn(
 
   // optionally exclude sub-packages
   const subpackagePaths = diffOpts?.independentSubpackages
-    ? globSync('**/*/package.json', {
-        cwd: formattedLocation,
-        exclude: ['**/node_modules/**'],
-      }).map((file) => posix.join(packagePath, slash(dirname(file))))
+    ? findSubpackageDirs(formattedLocation).map((dir) => posix.join(packagePath, dir))
     : [];
 
   return repositoryDiff.changedFiles.filter(

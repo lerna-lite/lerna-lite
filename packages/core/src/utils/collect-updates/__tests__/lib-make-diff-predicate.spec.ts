@@ -71,6 +71,60 @@ test('matches changed files when the project root is a subdirectory of the git r
   expect(hasDiff(createNode('/repo/js/packages/pkg-2'))).toBe(false);
 });
 
+test('falls back to scoped per-package git diff when repository diff throws ENOBUFS', () => {
+  const enobufs = Object.assign(new Error('spawnSync git ENOBUFS'), { code: 'ENOBUFS' });
+  globSyncMock.mockReturnValueOnce(['nested/package.json']).mockReturnValueOnce([]);
+
+  (childProcesses.execSync as Mock).mockImplementation((_command: string, args: string[]) => {
+    if (args[0] === 'rev-parse') {
+      return '';
+    }
+    const separatorIndex = args.indexOf('--');
+    const pathspecs = args.slice(separatorIndex + 1);
+    if (pathspecs.length === 0) {
+      throw enobufs;
+    }
+    if (pathspecs[0] === 'packages/pkg-1') {
+      return 'packages/pkg-1/index.js\0';
+    }
+    if (pathspecs[0] === '.') {
+      return 'package.json\0';
+    }
+    return '';
+  });
+
+  const execOpts = { cwd: '/test', maxBuffer: 1024 };
+  const hasDiff = makeDiffPredicate('v1.0.0', execOpts, undefined, [], { independentSubpackages: true });
+
+  expect(hasDiff(createNode('/test/packages/pkg-1'))).toBe(true);
+  expect(hasDiff(createNode('/test/packages/pkg-2'))).toBe(false);
+  expect(hasDiff(createNode('/test'))).toBe(true);
+
+  expect(childProcesses.execSync).toHaveBeenCalledTimes(5);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(2, 'git', repositoryDiffArgs('v1.0.0'), execOpts);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(
+    3,
+    'git',
+    [...repositoryDiffArgs('v1.0.0'), 'packages/pkg-1', ':^packages/pkg-1/nested'],
+    execOpts
+  );
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(4, 'git', [...repositoryDiffArgs('v1.0.0'), 'packages/pkg-2'], execOpts);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(5, 'git', [...repositoryDiffArgs('v1.0.0'), '.'], execOpts);
+});
+
+test('rethrows non-ENOBUFS errors from repository diff', () => {
+  (childProcesses.execSync as Mock).mockImplementation((_command: string, args: string[]) => {
+    if (args[0] === 'rev-parse') {
+      return '';
+    }
+    throw new Error('fatal: bad revision');
+  });
+
+  const hasDiff = makeDiffPredicate('bad-ref', { cwd: '/test' }, undefined, [], {});
+
+  expect(() => hasDiff(createNode('/test/packages/pkg-1'))).toThrow('fatal: bad revision');
+});
+
 test('empty diff', () => {
   setup('');
 
