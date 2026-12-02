@@ -494,7 +494,7 @@ export class PublishCommand extends Command<PublishCommandOption> {
       });
 
     // private packages are already omitted by getUnpublishedPackages()
-    chain = chain.then(() => getUnpublishedPackages(this.packageGraph, this.conf.snapshot));
+    chain = chain.then(() => getUnpublishedPackages(this.packageGraph, this.conf.snapshot, this.concurrency));
     chain = chain.then((unpublished) => {
       if (!unpublished.length) {
         this.logger.notice('from-package', 'No unpublished release found');

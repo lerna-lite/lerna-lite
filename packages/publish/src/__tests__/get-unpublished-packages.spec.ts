@@ -102,3 +102,31 @@ test('getUnpublishedPackages with strict-ssl = false', async () => {
     }),
   ]);
 });
+
+test.each([
+  { concurrency: undefined, expected: 4 },
+  { concurrency: 2, expected: 4 },
+  { concurrency: 5, expected: 5 },
+])('getUnpublishedPackages with concurrency = $concurrency looks up $expected packages at a time', async ({ concurrency, expected }) => {
+  const cwd = await initFixture('relative-independent');
+  const packages = await Project.getPackages(cwd);
+  const packageGraph = new PackageGraph(packages);
+
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const trackInFlight = async () => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    inFlight--;
+    return { versions: {} };
+  };
+
+  let pkgs;
+  await (pacote as any).packument.withImplementation(trackInFlight, async () => {
+    pkgs = await getUnpublishedPackages(packageGraph, {} as FetchConfig, concurrency);
+  });
+
+  expect(maxInFlight).toBe(expected);
+  expect(pkgs).toHaveLength(6);
+});
