@@ -567,19 +567,26 @@ describe('conventional-commits', () => {
       expect(config.writer?.template).toBeTypeOf('function');
     });
 
-    it('shares a single preset resolution between concurrent calls', async () => {
+    it('shares a single preset resolution between concurrent calls and caches the resolved config', async () => {
       const cwd = await initFixture('fixed');
       GetChangelogConfig.cfgCache.clear();
       const resolveConfigSpy = vi.spyOn(GetChangelogConfig, 'resolveConfigPromise');
 
-      const [config1, config2] = await Promise.all([
-        GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
-        GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
-      ]);
+      try {
+        const [config1, config2] = await Promise.all([
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
+        ]);
 
-      expect(config1).toBe(config2);
-      expect(resolveConfigSpy).toHaveBeenCalledTimes(1);
-      resolveConfigSpy.mockRestore();
+        expect(config1).toBe(config2);
+        expect(resolveConfigSpy).toHaveBeenCalledTimes(1);
+
+        const cached = GetChangelogConfig.cfgCache.get(`${pathResolve(cwd, './scripts/local-preset')}{}`);
+        expect(cached).toBe(config1);
+        expect(cached?.writer).toBeDefined();
+      } finally {
+        resolveConfigSpy.mockRestore();
+      }
     });
 
     it('resolves and caches relative presets independently per rootPath', async () => {
@@ -600,8 +607,8 @@ describe('conventional-commits', () => {
         expect(resolveConfigSpy).toHaveBeenCalledWith(expectedPathA, {});
         expect(resolveConfigSpy).toHaveBeenCalledWith(expectedPathB, {});
         expect(configA).not.toBe(configB);
-        expect(GetChangelogConfig.cfgCache.has(`${expectedPathA}{}`)).toBe(true);
-        expect(GetChangelogConfig.cfgCache.has(`${expectedPathB}{}`)).toBe(true);
+        expect(GetChangelogConfig.cfgCache.get(`${expectedPathA}{}`)).toBe(configA);
+        expect(GetChangelogConfig.cfgCache.get(`${expectedPathB}{}`)).toBe(configB);
       } finally {
         resolveConfigSpy.mockRestore();
       }

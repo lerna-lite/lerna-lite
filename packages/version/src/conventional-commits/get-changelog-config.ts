@@ -64,7 +64,8 @@ function normalizeWriterConfig(config: ChangelogConfig): ChangelogConfig {
 }
 
 export class GetChangelogConfig {
-  static cfgCache = new Map<string, Promise<ChangelogConfig>>();
+  static cfgCache = new Map<string, ChangelogConfig>();
+  private static pendingCache = new Map<string, Promise<ChangelogConfig>>();
 
   static isFunction(config: ChangelogConfig) {
     return (
@@ -108,8 +109,8 @@ export class GetChangelogConfig {
 
   /**
    * Resolve (and cache) the changelog preset config.
-   * The pending promise is cached so that concurrent callers share a single preset resolution,
-   * a failed resolution is evicted from the cache so that it can be retried.
+   * Pending resolutions are deduplicated so concurrent callers share a single load,
+   * while `cfgCache` stores resolved configs only (failed resolutions are not cached).
    * @param {ChangelogPresetConfig} [changelogPreset]
    * @param {string} [rootPath]
    */
@@ -121,15 +122,26 @@ export class GetChangelogConfig {
     const presetConfig = typeof changelogPreset === 'object' ? changelogPreset : ({} as ChangelogPresetConfig);
     const { parsed, presetPackageName } = this.parsePreset(presetName, rootPath);
     const cacheKey = `${presetPackageName}${presetConfig ? JSON.stringify(presetConfig) : ''}`;
-    let config = GetChangelogConfig.cfgCache.get(cacheKey);
 
-    if (!config) {
-      config = this.loadChangelogConfig(presetName, presetPackageName, presetConfig, parsed);
-      GetChangelogConfig.cfgCache.set(cacheKey, config);
-      config.catch(() => GetChangelogConfig.cfgCache.delete(cacheKey));
+    const cachedConfig = GetChangelogConfig.cfgCache.get(cacheKey);
+    if (cachedConfig) {
+      return cachedConfig;
     }
 
-    return config;
+    let pendingConfig = GetChangelogConfig.pendingCache.get(cacheKey);
+    if (!pendingConfig) {
+      pendingConfig = this.loadChangelogConfig(presetName, presetPackageName, presetConfig, parsed)
+        .then((config) => {
+          GetChangelogConfig.cfgCache.set(cacheKey, config);
+          return config;
+        })
+        .finally(() => {
+          GetChangelogConfig.pendingCache.delete(cacheKey);
+        });
+      GetChangelogConfig.pendingCache.set(cacheKey, pendingConfig);
+    }
+
+    return pendingConfig;
   }
 
   private static parsePreset(presetName: string, rootPath?: string) {
