@@ -129,23 +129,54 @@ describe('version --conventional-commits', () => {
       });
     });
 
-    it('should recommend versions concurrently while keeping them in package order', async () => {
+    it('should recommend versions concurrently up to --concurrency while keeping them in package order', async () => {
       const packageNames = [...versionBumps.keys()];
-      const resolvedNames: string[] = [];
+      const startedNames: string[] = [];
+      const deferred = new Map<string, () => void>();
+      let activeCount = 0;
+      let maxActiveCount = 0;
+
       packageNames.forEach(() =>
         (recommendVersion as Mock).mockImplementationOnce(async ({ name }) => {
-          // the first packages take the longest to resolve
-          await new Promise((resolve) => setTimeout(resolve, (packageNames.length - packageNames.indexOf(name)) * 10));
-          resolvedNames.push(name);
+          startedNames.push(name);
+          activeCount += 1;
+          maxActiveCount = Math.max(maxActiveCount, activeCount);
+
+          await new Promise<void>((resolve) => {
+            deferred.set(name, () => {
+              activeCount -= 1;
+              resolve();
+            });
+          });
+
           return versionBumps.get(name);
         })
       );
       const cwd = await initFixture('independent');
 
-      const command = new VersionCommand(createArgv(cwd, '--conventional-commits', '--concurrency', '6'));
+      const command = new VersionCommand(createArgv(cwd, '--conventional-commits', '--concurrency', '2'));
+
+      await vi.waitFor(() => {
+        expect(startedNames).toEqual(['package-1', 'package-2']);
+      });
+
+      // Completing package-2 before package-1 frees one slot for package-3 and exercises out-of-order completion
+      deferred.get('package-2')?.();
+      await vi.waitFor(() => {
+        expect(startedNames).toEqual(['package-1', 'package-2', 'package-3']);
+      });
+
+      deferred.get('package-1')?.();
+      for (const name of packageNames.slice(2)) {
+        await vi.waitFor(() => {
+          expect(deferred.has(name)).toBe(true);
+        });
+        deferred.get(name)?.();
+      }
+
       await command;
 
-      expect(resolvedNames).toEqual([...packageNames].reverse());
+      expect(maxActiveCount).toBe(2);
       expect([...(command.updatesVersions?.entries() ?? [])]).toEqual([...versionBumps.entries()]);
     });
 
