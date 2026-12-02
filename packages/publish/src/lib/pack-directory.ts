@@ -49,8 +49,7 @@ export async function packDirectory(
   await pkg.refresh();
   await beforePack?.();
 
-  const arborist = new Arborist({ path: pkg.contents });
-  const tree = await arborist.loadActual({ ...arboristOptions });
+  const tree = await loadPackTree(pkg.contents, arboristOptions);
   const files: string[] = await packlist(tree);
   const stream = create(
     {
@@ -74,6 +73,20 @@ export async function packDirectory(
   await runLifecycle(pkg, 'postpack', opts);
 
   return packed;
+}
+
+/**
+ * Load the Arborist tree that npm-packlist uses to list the files to pack.
+ * npm-packlist only walks the installed dependencies to pack `bundleDependencies`, so they are
+ * only loaded when the package bundles some, since loading them is slow in large workspaces.
+ */
+async function loadPackTree(path: string, arboristOptions?: ArboristLoadOption) {
+  const rootTree = await new Arborist({ path }).loadActual({ filter: () => false, ...arboristOptions });
+  if (!rootTree.package.bundleDependencies?.length) {
+    return rootTree;
+  }
+
+  return new Arborist({ path }).loadActual({ ...arboristOptions });
 }
 
 function getTarballName(pkg: Package) {
