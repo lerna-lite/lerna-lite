@@ -582,6 +582,31 @@ describe('conventional-commits', () => {
       resolveConfigSpy.mockRestore();
     });
 
+    it('resolves and caches relative presets independently per rootPath', async () => {
+      const [cwdA, cwdB] = await Promise.all([initFixture('fixed'), initFixture('fixed')]);
+      GetChangelogConfig.cfgCache.clear();
+      const resolveConfigSpy = vi.spyOn(GetChangelogConfig, 'resolveConfigPromise');
+
+      try {
+        const [configA, configB] = await Promise.all([
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwdA),
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwdB),
+        ]);
+
+        const expectedPathA = pathResolve(cwdA, './scripts/local-preset');
+        const expectedPathB = pathResolve(cwdB, './scripts/local-preset');
+
+        expect(resolveConfigSpy).toHaveBeenCalledTimes(2);
+        expect(resolveConfigSpy).toHaveBeenCalledWith(expectedPathA, {});
+        expect(resolveConfigSpy).toHaveBeenCalledWith(expectedPathB, {});
+        expect(configA).not.toBe(configB);
+        expect(GetChangelogConfig.cfgCache.has(`${expectedPathA}{}`)).toBe(true);
+        expect(GetChangelogConfig.cfgCache.has(`${expectedPathB}{}`)).toBe(true);
+      } finally {
+        resolveConfigSpy.mockRestore();
+      }
+    });
+
     it('does not cache a failed preset resolution', async () => {
       const cwd = await initFixture('fixed');
 

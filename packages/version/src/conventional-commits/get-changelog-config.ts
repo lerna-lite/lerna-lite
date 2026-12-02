@@ -119,11 +119,12 @@ export class GetChangelogConfig {
   ): Promise<ChangelogConfig> {
     const presetName = typeof changelogPreset === 'string' ? changelogPreset : changelogPreset.name;
     const presetConfig = typeof changelogPreset === 'object' ? changelogPreset : ({} as ChangelogPresetConfig);
-    const cacheKey = `${presetName}${presetConfig ? JSON.stringify(presetConfig) : ''}`;
+    const { parsed, presetPackageName } = this.parsePreset(presetName, rootPath);
+    const cacheKey = `${presetPackageName}${presetConfig ? JSON.stringify(presetConfig) : ''}`;
     let config = GetChangelogConfig.cfgCache.get(cacheKey);
 
     if (!config) {
-      config = this.loadChangelogConfig(presetName, presetConfig, rootPath);
+      config = this.loadChangelogConfig(presetName, presetPackageName, presetConfig, parsed);
       GetChangelogConfig.cfgCache.set(cacheKey, config);
       config.catch(() => GetChangelogConfig.cfgCache.delete(cacheKey));
     }
@@ -131,18 +132,11 @@ export class GetChangelogConfig {
     return config;
   }
 
-  static async loadChangelogConfig(
-    presetName: string,
-    presetConfig: ChangelogPresetConfig,
-    rootPath?: string
-  ): Promise<ChangelogConfig> {
+  private static parsePreset(presetName: string, rootPath?: string) {
     let presetPackageName = presetName;
 
     // https://github.com/npm/npm-package-arg#result-object
     const parsed: any = npa(presetPackageName, rootPath);
-
-    log.verbose('getChangelogConfig', 'using preset %j', presetPackageName);
-    log.silly('npa', parsed);
 
     if (parsed.type === 'directory') {
       if (parsed.raw[0] === '@') {
@@ -157,6 +151,18 @@ export class GetChangelogConfig {
       // probably a shorthand subpath, e.g. 'foo/bar'
       parsed.name = parsed.raw;
     }
+
+    return { parsed, presetPackageName };
+  }
+
+  private static async loadChangelogConfig(
+    presetName: string,
+    presetPackageName: string,
+    presetConfig: ChangelogPresetConfig,
+    parsed: any
+  ): Promise<ChangelogConfig> {
+    log.verbose('getChangelogConfig', 'using preset %j', presetName);
+    log.silly('npa', parsed);
 
     // Maybe it doesn't need an implicit 'conventional-changelog-' prefix?
     try {
