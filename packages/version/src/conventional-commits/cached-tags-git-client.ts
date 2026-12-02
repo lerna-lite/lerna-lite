@@ -5,10 +5,14 @@ import { ConventionalGitClient, type GitLogTagsParams } from '@conventional-chan
  *
  * Reading tags walks the entire git history (`git log --decorate --date-order`), which is slow on large repositories
  * and is otherwise repeated for every versioned package (for its version bump recommendation and again for its changelog).
- * The memoized tags are only valid until new tags are created, so an instance must not outlive a single version run.
+ * Call {@link clearCache} after operations that may change git refs (such as lifecycle scripts).
  */
 export class CachedTagsGitClient extends ConventionalGitClient {
   #tags?: Promise<string[]>;
+
+  clearCache(): void {
+    this.#tags = undefined;
+  }
 
   override async *getTags(params: GitLogTagsParams = {}): AsyncGenerator<string, void, unknown> {
     const isCustomScan = Object.values(params).some((value) => value !== undefined);
@@ -17,8 +21,8 @@ export class CachedTagsGitClient extends ConventionalGitClient {
       return;
     }
 
-    this.#tags ??= collect(super.getTags());
-    yield* await this.#tags;
+    const tags = (this.#tags ??= collect(super.getTags()));
+    yield* await tags;
   }
 }
 

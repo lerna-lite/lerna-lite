@@ -352,7 +352,21 @@ export class VersionCommand extends Command<VersionCommandOption> {
       this.logger.info('version', 'rooted leaf detected, skipping synthetic root lifecycles');
     }
 
-    this.runPackageLifecycle = createRunner({ ...this.options, stdio: 'inherit' });
+    const runLifecycle = createRunner({ ...this.options, stdio: 'inherit' });
+    const ignoreScripts = Boolean(
+      this.options.ignoreScripts || (this.options as { 'ignore-scripts'?: boolean })['ignore-scripts']
+    );
+
+    this.runPackageLifecycle = async (pkg: Package, stage: string) => {
+      const hasScript = !ignoreScripts && Boolean(pkg.scripts?.[stage]);
+      try {
+        await runLifecycle(pkg, stage);
+      } finally {
+        if (hasScript) {
+          this.#conventionalGitClient?.clearCache();
+        }
+      }
+    };
 
     // don't execute recursively if run from a poorly-named script
     this.runRootLifecycle = /^(pre|post)?version$/.test(process.env.npm_lifecycle_event as string)

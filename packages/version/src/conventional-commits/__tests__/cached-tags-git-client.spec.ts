@@ -1,13 +1,23 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ConventionalGitClient } from '@conventional-changelog/git-client';
-import { gitAdd, gitCommit, gitTag, initFixtureFactory } from '@lerna-test/helpers';
+import type { VersionCommandOption } from '@lerna-lite/core';
+import { commitChangeToPackage, getCommitMessage, gitAdd, gitCommit, gitTag, initFixtureFactory } from '@lerna-test/helpers';
 import { describe, expect, it, vi } from 'vitest';
+import yargParser from 'yargs-parser';
 
+import { VersionCommand } from '../../version-command.js';
 import { CachedTagsGitClient } from '../cached-tags-git-client.js';
 
 const initFixture = initFixtureFactory(import.meta.dirname);
+
+const createArgv = (cwd: string, ...args: string[]) => {
+  args.unshift('version');
+  const argv = yargParser(args);
+  argv['$0'] = cwd;
+  return argv as unknown as VersionCommandOption;
+};
 
 async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
   const items: T[] = [];
@@ -52,5 +62,74 @@ describe('CachedTagsGitClient', () => {
     expect(await collect(gitClient.getTags({ from: 'v1.0.0' }))).toEqual(['v1.1.0']);
     expect(await collect(gitClient.getTags())).toEqual(['v1.1.0', 'v1.0.0']);
     expect(execStreamSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-scans git tags after clearCache()', async () => {
+    const cwd = await initTaggedFixture();
+    const gitClient = new CachedTagsGitClient(cwd);
+    const execStreamSpy = vi.spyOn(gitClient, 'execStream');
+
+    expect(await collect(gitClient.getTags())).toEqual(['v1.1.0', 'v1.0.0']);
+
+    await writeFile(join(cwd, 'third.txt'), 'third release');
+    await gitAdd(cwd, 'third.txt');
+    await gitCommit(cwd, 'feat: third release');
+    await gitTag(cwd, 'v1.2.0');
+
+    expect(await collect(gitClient.getTags())).toEqual(['v1.1.0', 'v1.0.0']);
+
+    gitClient.clearCache();
+
+    expect(await collect(gitClient.getTags())).toEqual(['v1.2.0', 'v1.1.0', 'v1.0.0']);
+    expect(execStreamSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+async function initPreversionTagFixture() {
+  const cwd = await initFixture('fixed');
+
+  await commitChangeToPackage(cwd, 'package-1', 'feat: before prior release', { beforePriorRelease: true });
+  const priorReleaseSha = await getCommitMessage(cwd, '%H');
+
+  await commitChangeToPackage(cwd, 'package-1', 'feat: after prior release', { afterPriorRelease: true });
+
+  const rootPkgPath = join(cwd, 'package.json');
+  const rootPkg = JSON.parse(await readFile(rootPkgPath, 'utf8'));
+  rootPkg.scripts = {
+    ...rootPkg.scripts,
+    preversion: `git tag v1.0.0 ${priorReleaseSha}`,
+  };
+  await writeFile(rootPkgPath, JSON.stringify(rootPkg, null, 2) + '\n');
+  await gitAdd(cwd, rootPkgPath);
+  await gitCommit(cwd, 'chore: add preversion hook');
+
+  return cwd;
+}
+
+describe('VersionCommand tag caching', () => {
+  it('reads fresh tags for changelogs after a preversion hook updates git refs', async () => {
+    const cwd = await initPreversionTagFixture();
+
+    await new VersionCommand(createArgv(cwd, '--conventional-commits', '--yes', '--no-push'));
+
+    const pkgChangelog = await readFile(join(cwd, 'packages/package-1/CHANGELOG.md'), 'utf8');
+    const rootChangelog = await readFile(join(cwd, 'CHANGELOG.md'), 'utf8');
+
+    expect(pkgChangelog).toContain('after prior release');
+    expect(pkgChangelog).not.toContain('before prior release');
+    expect(rootChangelog).toContain('after prior release');
+    expect(rootChangelog).not.toContain('before prior release');
+  });
+
+  it('keeps the cached tag scan when --ignore-scripts skips lifecycle hooks', async () => {
+    const cwd = await initPreversionTagFixture();
+
+    const clearCacheSpy = vi.spyOn(CachedTagsGitClient.prototype, 'clearCache');
+    try {
+      await new VersionCommand(createArgv(cwd, '--conventional-commits', '--ignore-scripts', '--yes', '--no-push'));
+      expect(clearCacheSpy).not.toHaveBeenCalled();
+    } finally {
+      clearCacheSpy.mockRestore();
+    }
   });
 });
