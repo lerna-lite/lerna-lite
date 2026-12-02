@@ -132,4 +132,38 @@ describe('VersionCommand tag caching', () => {
       clearCacheSpy.mockRestore();
     }
   });
+
+  it('streams tags without draining the full history for a single recommendation with --no-changelog', async () => {
+    const cwd = await initFixture('fixed');
+    await gitTag(cwd, 'v1.0.0');
+    await commitChangeToPackage(cwd, 'package-2', 'feat: single package change', { changed: true });
+
+    let chunksConsumed = 0;
+    const originalExecStream = Reflect.get(ConventionalGitClient.prototype, 'execStream') as ConventionalGitClient['execStream'];
+    const execStreamSpy = vi.spyOn(ConventionalGitClient.prototype, 'execStream').mockImplementation(function (this: ConventionalGitClient, ...args) {
+      if (args[0] === 'log' && args.includes('--decorate')) {
+        return (async function* () {
+          for (let i = 0; i < 100; i += 1) {
+            chunksConsumed += 1;
+            yield Buffer.from(
+              i === 0 ? 'commit 0000000000000000000000000000000000000001 (tag: v1.0.0)\n' : `commit ${String(i + 1).padStart(40, '0')}\n`
+            );
+          }
+        })();
+      }
+      return originalExecStream.apply(this, args);
+    });
+
+    try {
+      const result = await new VersionCommand(
+        createArgv(cwd, '--conventional-commits', '--no-changelog', '--yes', '--no-push', '--no-git-tag-version')
+      );
+
+      expect(result.updates).toHaveLength(1);
+      expect(result.updatesVersions?.get('package-2')).toBe('1.1.0');
+      expect(chunksConsumed).toBe(1);
+    } finally {
+      execStreamSpy.mockRestore();
+    }
+  });
 });

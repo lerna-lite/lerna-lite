@@ -90,7 +90,12 @@ export class VersionCommand extends Command<VersionCommandOption> {
   #conventionalGitClient?: CachedTagsGitClient;
 
   /** git client shared by the conventional-commits version recommendations and changelogs, so that git tags are only read once per run */
-  get conventionalGitClient(): CachedTagsGitClient {
+  get conventionalGitClient(): CachedTagsGitClient | undefined {
+    // When only a single recommendation runs with changelogs disabled, there is no second lookup to amortize
+    // draining the full git history, so fall back to the default streaming ConventionalGitClient.
+    if (this.options.changelog === false && this.updates.length <= 1) {
+      return undefined;
+    }
     this.#conventionalGitClient ??= new CachedTagsGitClient(process.cwd());
     return this.#conventionalGitClient;
   }

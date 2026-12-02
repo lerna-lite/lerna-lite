@@ -299,6 +299,22 @@ describe('version --conventional-commits', () => {
       expect(updateChangelog).not.toHaveBeenCalled();
     });
 
+    it('should use streaming git client for a single recommendation with --no-changelog', async () => {
+      const cwd = await initFixture('independent');
+      (collectUpdates as any).setUpdated(cwd, 'package-1');
+
+      await new VersionCommand(createArgv(cwd, '--conventional-commits', '--no-changelog'));
+
+      expect(recommendVersion).toHaveBeenCalledTimes(1);
+      expect(recommendVersion).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'package-1' }),
+        'independent',
+        expect.objectContaining({ gitClient: undefined }),
+        'default'
+      );
+      expect(updateChangelog).not.toHaveBeenCalled();
+    });
+
     it('should respect --no-private', async () => {
       const cwd = await initFixture('independent');
       // TODO: (major) make --no-private the default
