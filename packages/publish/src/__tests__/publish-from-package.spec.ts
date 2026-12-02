@@ -100,6 +100,14 @@ describe('publish from-package', () => {
     expect((npmPublish as typeof npmPublishMock).order()).toEqual(['package-2', 'package-3']);
   });
 
+  it('looks up unpublished packages with the command concurrency', async () => {
+    const cwd = await initFixture('normal');
+
+    await new PublishCommand(createArgv(cwd, '--bump', 'from-package', '--concurrency', '12'));
+
+    expect(getUnpublishedPackages).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 12);
+  });
+
   it('publishes unpublished independent packages', async () => {
     const cwd = await initFixture('independent');
 
