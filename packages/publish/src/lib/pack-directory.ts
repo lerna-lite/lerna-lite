@@ -1,9 +1,10 @@
-import { relative } from 'node:path';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
 
 import type { ArboristLoadOption, LifecycleConfig, PackConfig } from '@lerna-lite/core';
 import { Package, runLifecycle } from '@lerna-lite/core';
 import { log } from '@lerna-lite/npmlog';
-import { tempWrite } from '@lerna-lite/version';
 import Arborist from '@npmcli/arborist';
 import packlist from 'npm-packlist';
 import { create } from 'tar';
@@ -52,8 +53,10 @@ export async function packDirectory(
   const arborist = new Arborist({ path: pkg.contents });
   const tree = await arborist.loadActual({ ...arboristOptions });
   const files: string[] = await packlist(tree);
-  const stream = create(
+  const tarFilePath = join(await mkdtemp(join(tmpdir(), 'lerna-')), getTarballName(pkg));
+  await create(
     {
+      file: tarFilePath,
       cwd: pkg.contents,
       prefix: 'package/',
       portable: true,
@@ -68,7 +71,6 @@ export async function packDirectory(
     files.map((f) => `./${f}`)
   );
 
-  const tarFilePath = await tempWrite(stream, getTarballName(pkg));
   const packed = await getPacked(pkg, tarFilePath);
 
   await runLifecycle(pkg, 'postpack', opts);
