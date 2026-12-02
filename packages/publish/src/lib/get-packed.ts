@@ -18,7 +18,7 @@ export function getPacked(pkg: Package, tarFilePath: string): Promise<Tarball> {
 
   return list({
     file: tarFilePath,
-    onentry(entry) {
+    onEntry(entry) {
       totalEntries += 1;
       totalEntrySize += entry.size;
 
@@ -39,7 +39,6 @@ export function getPacked(pkg: Package, tarFilePath: string): Promise<Tarball> {
         });
       }
     },
-    strip: 1,
   })
     .then(() =>
       Promise.all([
