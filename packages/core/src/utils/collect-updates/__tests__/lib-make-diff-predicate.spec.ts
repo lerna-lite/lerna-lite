@@ -23,7 +23,7 @@ function setup(changes: string | string[], rootPrefix = '') {
 }
 
 function repositoryDiffArgs(committish: string) {
-  return ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish];
+  return ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'];
 }
 
 function createNode(location: string) {

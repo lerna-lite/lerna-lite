@@ -157,7 +157,11 @@ function diffRepositorySince(committish: string, execOpts: ExecOpts): Repository
   const rootPrefix = execSync('git', ['rev-parse', '--show-prefix'], execOpts);
   // file paths must stay relative to the repository root to be matched with package locations, and renames are listed
   // as a deleted and an added file, so that a file moved between two packages is a change in both packages
-  const diff = execSync('git', ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish], execOpts);
+  const diff = execSync(
+    'git',
+    ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'],
+    execOpts
+  );
 
   return { rootPrefix, changedFiles: diff.split('\0').filter(Boolean) };
 }
