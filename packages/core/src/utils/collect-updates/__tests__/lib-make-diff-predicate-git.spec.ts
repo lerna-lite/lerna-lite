@@ -1,3 +1,4 @@
+import { rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { gitAdd, gitCheckout, gitCommit, initFixtureFactory } from '@lerna-test/helpers';
@@ -15,6 +16,26 @@ function createNode(location: string, name = 'pkg') {
 }
 
 describe('makeDiffPredicate() with real git', () => {
+  test('uses package-scoped rename pairing for ignore patterns at either buffer size', async () => {
+    const cwd = await initFixture('normal');
+    const pkg = join(cwd, 'packages/package-1');
+    const other = join(cwd, 'other/new.md');
+    execSync('git', ['config', 'diff.renames', 'true'], { cwd });
+    await outputFile(other, 'identical\n');
+    await outputFile(join(pkg, 'old.js'), 'identical\n');
+    await gitAdd(cwd, '.');
+    await gitCommit(cwd, 'add identical rename sources');
+    await unlink(other);
+    await rename(join(pkg, 'old.js'), join(pkg, 'new.md'));
+    await Promise.all(Array.from({ length: 100 }, (_, i) => outputFile(join(cwd, `other/extra-file-${i}`), 'extra')));
+    await gitAdd(cwd, '.');
+
+    for (const maxBuffer of [65536, 1024]) {
+      const hasDiff = makeDiffPredicate('HEAD', { cwd, maxBuffer }, ['*.md'], [], {});
+      expect(hasDiff(createNode(pkg))).toBe(false);
+    }
+  });
+
   test('disambiguates a committish that matches a directory name', async () => {
     const cwd = await initFixture('normal');
 
@@ -58,5 +79,43 @@ describe('makeDiffPredicate() with real git', () => {
 
     expect(hasDiff(createNode(join(cwd, 'packages/package-1'), 'package-1'))).toBe(true);
     expect(hasDiff(createNode(join(cwd, 'packages/package-2'), 'package-2'))).toBe(false);
+  });
+
+  test('applies ignore patterns to rename destinations within a package and to both sides across packages', async () => {
+    const cwd = await initFixture('normal');
+    const first = join(cwd, 'packages/package-1');
+    const second = join(cwd, 'packages/package-2');
+    execSync('git', ['config', 'diff.renames', 'true'], { cwd });
+    await outputFile(join(first, 'local.js'), 'local content\n');
+    await outputFile(join(first, 'moved.js'), 'different content\n');
+    await gitAdd(cwd, '.');
+    await gitCommit(cwd, 'feat: add original files');
+
+    await rename(join(first, 'local.js'), join(first, 'local.md'));
+    await rename(join(first, 'moved.js'), join(second, 'moved.md'));
+    await gitAdd(cwd, '.');
+
+    const hasDiff = makeDiffPredicate('HEAD', { cwd }, undefined, [], {});
+    expect(hasDiff(createNode(first))).toBe(true);
+    expect(hasDiff(createNode(second))).toBe(true);
+
+    const ignoreMarkdown = makeDiffPredicate('HEAD', { cwd }, ['*.md'], [], {});
+    expect(ignoreMarkdown(createNode(first))).toBe(true);
+    expect(ignoreMarkdown(createNode(second))).toBe(false);
+
+    const ignoreMarkdownAndMoved = makeDiffPredicate('HEAD', { cwd }, ['*.md', 'moved.js'], [], {});
+    expect(ignoreMarkdownAndMoved(createNode(first))).toBe(false);
+  });
+
+  test('keeps a workspace-root package scoped to its Git subdirectory at either buffer size', async () => {
+    const root = await initFixture('normal');
+    const cwd = join(root, 'packages/package-1');
+    await Promise.all(Array.from({ length: 40 }, (_, i) => outputFile(join(root, `outside/unrelated-directory/changed-file-${i}.txt`), `${i}\n`)));
+    await gitAdd(root, '.');
+    expect(() => execSync('git', ['diff', '--name-status', '-z', 'HEAD', '--'], { cwd, maxBuffer: 1024 })).toThrow(/ENOBUFS/);
+    for (const maxBuffer of [1024, 65536]) {
+      const hasDiff = makeDiffPredicate('HEAD', { cwd, maxBuffer }, undefined, [], {});
+      expect(hasDiff(createNode(cwd))).toBe(false);
+    }
   });
 });

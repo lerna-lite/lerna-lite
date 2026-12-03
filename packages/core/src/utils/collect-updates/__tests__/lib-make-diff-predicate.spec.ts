@@ -18,12 +18,18 @@ vi.mock('node:fs', async () => ({
 
 function setup(changes: string | string[], rootPrefix = '') {
   (childProcesses.execSync as Mock).mockImplementation((_command: string, args: string[]) =>
-    args[0] === 'rev-parse' ? rootPrefix : ([] as string[]).concat(changes).join('\0')
+    args[0] === 'rev-parse'
+      ? rootPrefix
+      : [changes]
+          .flat()
+          .filter(Boolean)
+          .map((path) => `M\0${path}\0`)
+          .join('')
   );
 }
 
-function repositoryDiffArgs(committish: string) {
-  return ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'];
+function diffArgs(committish: string, format = '--name-status') {
+  return ['-c', 'diff.relative=false', 'diff', format, '-z', committish, '--'];
 }
 
 function createNode(location: string) {
@@ -47,7 +53,7 @@ test('git diff call', () => {
 
   expect(result).toBe(true);
   expect(childProcesses.execSync).toHaveBeenCalledWith('git', ['rev-parse', '--show-prefix'], { cwd: '/test' });
-  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
     cwd: '/test',
   });
 });
@@ -101,15 +107,15 @@ test('falls back to scoped per-package git diff when repository diff throws ENOB
   expect(hasDiff(createNode('/test'))).toBe(true);
 
   expect(childProcesses.execSync).toHaveBeenCalledTimes(5);
-  expect(childProcesses.execSync).toHaveBeenNthCalledWith(2, 'git', repositoryDiffArgs('v1.0.0'), execOpts);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(2, 'git', diffArgs('v1.0.0'), execOpts);
   expect(childProcesses.execSync).toHaveBeenNthCalledWith(
     3,
     'git',
-    [...repositoryDiffArgs('v1.0.0'), 'packages/pkg-1', ':^packages/pkg-1/nested'],
+    [...diffArgs('v1.0.0', '--name-only'), 'packages/pkg-1', ':^packages/pkg-1/nested'],
     execOpts
   );
-  expect(childProcesses.execSync).toHaveBeenNthCalledWith(4, 'git', [...repositoryDiffArgs('v1.0.0'), 'packages/pkg-2'], execOpts);
-  expect(childProcesses.execSync).toHaveBeenNthCalledWith(5, 'git', [...repositoryDiffArgs('v1.0.0'), '.'], execOpts);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(4, 'git', [...diffArgs('v1.0.0', '--name-only'), 'packages/pkg-2'], execOpts);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(5, 'git', [...diffArgs('v1.0.0', '--name-only'), '.'], execOpts);
 });
 
 test('rethrows non-ENOBUFS errors from repository diff', () => {
@@ -154,7 +160,7 @@ test('rooted package', () => {
   } as PackageGraphNode);
 
   expect(result).toBe(true);
-  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('deadbeef'), {
+  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('deadbeef'), {
     cwd: '/test',
   });
 });
@@ -218,7 +224,7 @@ test('keep the package changes when --independent-subpackages option is enabled 
   } as PackageGraphNode);
 
   expect(result).toBe(true);
-  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
     cwd: '/test',
   });
 });
@@ -238,7 +244,7 @@ test('not exclude any subpackages when --independent-subpackages option is enabl
   } as PackageGraphNode);
 
   expect(result).toBe(true);
-  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+  expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
     cwd: '/test',
   });
 });
@@ -264,7 +270,7 @@ describe('pnpm workspace catalog', () => {
     } as PackageGraphNode);
 
     expect(result).toBe(true);
-    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
       cwd: '/test',
     });
   });
@@ -280,7 +286,7 @@ describe('pnpm workspace catalog', () => {
     } as PackageGraphNode);
 
     expect(result).toBe(true);
-    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
       cwd: '/test',
     });
   });
@@ -411,7 +417,7 @@ describe('yarn workspace catalog', () => {
     } as PackageGraphNode);
 
     expect(result).toBe(true);
-    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
       cwd: '/test',
     });
   });
@@ -427,7 +433,7 @@ describe('yarn workspace catalog', () => {
     } as PackageGraphNode);
 
     expect(result).toBe(true);
-    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', repositoryDiffArgs('v1.0.0'), {
+    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', diffArgs('v1.0.0'), {
       cwd: '/test',
     });
   });

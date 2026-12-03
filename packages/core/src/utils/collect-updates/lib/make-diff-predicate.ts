@@ -102,6 +102,10 @@ export function makeDiffPredicate(
     let changedFiles = repositoryDiff
       ? diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts)
       : diffPackageSince(committish, node.location, execOpts, diffOpts);
+    // Git can pair different rename sources when restricted to a package.
+    if (changedFiles.length && ignoreFilters.size && repositoryDiff?.mayHaveRenames) {
+      changedFiles = diffPackageSince(committish, node.location, execOpts, diffOpts);
+    }
     let hasDiff = changedFiles.length > 0;
 
     if (!hasDiff) {
@@ -157,18 +161,16 @@ export function makeDiffPredicate(
 interface RepositoryDiff {
   /** path of the project root (`execOpts.cwd`) relative to the git repository root, e.g. "" or "js/" */
   rootPrefix: string;
-  /** files changed since the committish, relative to the git repository root */
-  changedFiles: string[];
+  changes: { path: string; renamedFrom?: string }[];
+  mayHaveRenames: boolean;
 }
 
 function isMaxBufferError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOBUFS';
 }
 
-function gitDiffArgs(committish: string): string[] {
-  // file paths must stay relative to the repository root to be matched with package locations, and renames are listed
-  // as a deleted and an added file, so that a file moved between two packages is a change in both packages
-  return ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'];
+function gitDiffArgs(committish: string, format: '--name-status' | '--name-only'): string[] {
+  return ['-c', 'diff.relative=false', 'diff', format, '-z', committish, '--'];
 }
 
 function findSubpackageDirs(formattedLocation: string): string[] {
@@ -185,9 +187,26 @@ function findSubpackageDirs(formattedLocation: string): string[] {
  */
 function diffRepositorySince(committish: string, execOpts: ExecOpts): RepositoryDiff {
   const rootPrefix = execSync('git', ['rev-parse', '--show-prefix'], execOpts);
-  const diff = execSync('git', gitDiffArgs(committish), execOpts);
+  const diff = execSync('git', gitDiffArgs(committish, '--name-status'), execOpts);
+  const fields = diff.split('\0');
+  const changes: RepositoryDiff['changes'] = [];
+  let hasAddition = false;
+  let hasDeletion = false;
+  for (let index = 0; index < fields.length && fields[index];) {
+    const status = fields[index++];
+    hasAddition ||= /^[ARC]/.test(status);
+    hasDeletion ||= /^[DR]/.test(status);
+    const path = fields[index++];
+    if (status.startsWith('R')) {
+      changes.push({ path: fields[index++], renamedFrom: path });
+    } else if (status.startsWith('C')) {
+      changes.push({ path: fields[index++] });
+    } else {
+      changes.push({ path });
+    }
+  }
 
-  return { rootPrefix, changedFiles: diff.split('\0').filter(Boolean) };
+  return { rootPrefix, changes, mayHaveRenames: hasAddition && hasDeletion };
 }
 
 /**
@@ -202,7 +221,7 @@ function diffPackageSince(
   const formattedLocation = slash(relative(execOpts.cwd, location));
   log.silly('checking diff', formattedLocation);
 
-  const args = gitDiffArgs(committish);
+  const args = gitDiffArgs(committish, '--name-only');
 
   if (formattedLocation) {
     const subpackageExclusions = diffOpts?.independentSubpackages
@@ -234,21 +253,26 @@ function diffSinceIn(
   const formattedLocation = slash(relative(execOpts.cwd, location));
   log.silly('checking diff', formattedLocation);
 
-  // avoid same-directory path.relative() === ""
-  if (!formattedLocation) {
-    return repositoryDiff.changedFiles;
-  }
-
-  const packagePath = posix.join(repositoryDiff.rootPrefix, formattedLocation);
+  const packagePath = posix.join(repositoryDiff.rootPrefix, formattedLocation || '.').replace(/\/$/, '');
 
   // optionally exclude sub-packages
-  const subpackagePaths = diffOpts?.independentSubpackages
-    ? findSubpackageDirs(formattedLocation).map((dir) => posix.join(packagePath, dir))
-    : [];
+  const subpackagePaths =
+    formattedLocation && diffOpts?.independentSubpackages
+      ? findSubpackageDirs(formattedLocation).map((dir) => posix.join(packagePath, dir))
+      : [];
 
-  return repositoryDiff.changedFiles.filter(
-    (file) => isInDirectory(file, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(file, subpackagePath))
-  );
+  const includes = (file: string) =>
+    isInDirectory(file, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(file, subpackagePath));
+  const changedFiles: string[] = [];
+  for (const { path, renamedFrom } of repositoryDiff.changes) {
+    if (includes(path)) {
+      changedFiles.push(path);
+    } else if (renamedFrom && includes(renamedFrom)) {
+      // A rename leaving the package would be a deletion in a scoped diff.
+      changedFiles.push(renamedFrom);
+    }
+  }
+  return changedFiles;
 }
 
 /** Matches a path like a git pathspec of a directory, "." being the repository root */

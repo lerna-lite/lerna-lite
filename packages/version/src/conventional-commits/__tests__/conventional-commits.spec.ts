@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve as pathResolve } from 'node:path';
 
 import type { Package } from '@lerna-lite/core';
@@ -565,6 +566,19 @@ describe('conventional-commits', () => {
       const config = await GetChangelogConfig.getChangelogConfig('./scripts/local-preset-template', cwd);
 
       expect(config.writer?.template).toBeTypeOf('function');
+    });
+
+    it('loads a relative preset through the built resolver in plain Node', async () => {
+      const cwd = await initFixture('fixed');
+      await writeFile(join(cwd, 'scripts', 'native preset #1.mjs'), 'export default { writer: {} };\n');
+      const resolverUrl = new URL('../../../dist/conventional-commits/get-changelog-config.js', import.meta.url);
+      const script = `
+        const { GetChangelogConfig } = await import(process.argv[1]);
+        const config = await GetChangelogConfig.getChangelogConfig('./scripts/native preset #1.mjs', process.argv[2]);
+        if (!config.writer) throw new Error('Expected a writer config');
+      `;
+
+      expect(() => execFileSync(process.execPath, ['--input-type=module', '-e', script, resolverUrl.href, cwd], { stdio: 'pipe' })).not.toThrow();
     });
 
     it('shares a single preset resolution between concurrent calls and caches the resolved config', async () => {

@@ -195,6 +195,28 @@ describe('runLifecycle()', () => {
 describe('createRunner', () => {
   const runPackageLifecycle = createRunner({ 'other-cli-flag': 0 });
 
+  it('only calls script observers when the lifecycle runner actually executes a script', async () => {
+    const pkg = { name: 'with-script', location: 'test', scripts: { prepare: 'echo foo' } } as Package;
+    const onEnd = vi.fn();
+    const onStart = vi.fn(() => onEnd);
+    (runScript as unknown as Mock).mockImplementationOnce(async () => {
+      expect(onStart).toHaveBeenCalledOnce();
+      expect(onEnd).not.toHaveBeenCalled();
+      return { stdout: '' };
+    });
+
+    vi.stubEnv('npm_config_ignore_scripts', 'true');
+    try {
+      await createRunner({}, onStart)(pkg, 'prepare');
+      expect(onStart).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    await createRunner({ 'ignore-scripts': false }, onStart)(pkg, 'prepare');
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
   it('skips missing scripts block', async () => {
     const pkg = {
       name: 'missing-scripts-block',
