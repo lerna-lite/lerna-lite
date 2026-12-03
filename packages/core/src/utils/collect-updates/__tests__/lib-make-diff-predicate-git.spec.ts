@@ -16,9 +16,9 @@ function createNode(location: string, name = 'pkg') {
 }
 
 describe('makeDiffPredicate() with real git', () => {
-  test('uses package-scoped rename pairing for ignore patterns at either buffer size', async () => {
+  test('uses literal package paths and package-scoped rename pairing at either buffer size', async () => {
     const cwd = await initFixture('normal');
-    const pkg = join(cwd, 'packages/package-1');
+    const pkg = join(cwd, 'packages/pkg[1]');
     const other = join(cwd, 'other/new.md');
     execSync('git', ['config', 'diff.renames', 'true'], { cwd });
     await outputFile(other, 'identical\n');
@@ -27,6 +27,8 @@ describe('makeDiffPredicate() with real git', () => {
     await gitCommit(cwd, 'add identical rename sources');
     await unlink(other);
     await rename(join(pkg, 'old.js'), join(pkg, 'new.md'));
+    // A glob pathspec for pkg[1] would also include this sibling file.
+    await outputFile(join(cwd, 'packages/pkg1'), 'unrelated');
     await Promise.all(Array.from({ length: 100 }, (_, i) => outputFile(join(cwd, `other/extra-file-${i}`), 'extra')));
     await gitAdd(cwd, '.');
 

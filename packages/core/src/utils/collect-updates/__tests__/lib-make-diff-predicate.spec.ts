@@ -111,7 +111,7 @@ describe('package-scoped rename recheck with ignore patterns', () => {
 
     expect(hasDiff(createNode('/test/packages/pkg-1'))).toBe(false);
     expect(childProcesses.execSync).toHaveBeenCalledTimes(3);
-    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', [...diffArgs('v1.0.0', '--name-only'), 'packages/pkg-1'], {
+    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', [...diffArgs('v1.0.0', '--name-only'), ':(literal)packages/pkg-1'], {
       cwd: '/test',
     });
   });
@@ -130,7 +130,7 @@ test('falls back to scoped per-package git diff when repository diff throws ENOB
     if (pathspecs.length === 0) {
       throw enobufs;
     }
-    if (pathspecs[0] === 'packages/pkg-1') {
+    if (pathspecs[0] === ':(literal)packages/pkg-1') {
       return 'packages/pkg-1/index.js\0';
     }
     if (pathspecs[0] === '.') {
@@ -151,10 +151,10 @@ test('falls back to scoped per-package git diff when repository diff throws ENOB
   expect(childProcesses.execSync).toHaveBeenNthCalledWith(
     3,
     'git',
-    [...diffArgs('v1.0.0', '--name-only'), 'packages/pkg-1', ':^packages/pkg-1/nested'],
+    [...diffArgs('v1.0.0', '--name-only'), ':(literal)packages/pkg-1', ':(exclude,literal)packages/pkg-1/nested'],
     execOpts
   );
-  expect(childProcesses.execSync).toHaveBeenNthCalledWith(4, 'git', [...diffArgs('v1.0.0', '--name-only'), 'packages/pkg-2'], execOpts);
+  expect(childProcesses.execSync).toHaveBeenNthCalledWith(4, 'git', [...diffArgs('v1.0.0', '--name-only'), ':(literal)packages/pkg-2'], execOpts);
   expect(childProcesses.execSync).toHaveBeenNthCalledWith(5, 'git', [...diffArgs('v1.0.0', '--name-only'), '.'], execOpts);
 });
 

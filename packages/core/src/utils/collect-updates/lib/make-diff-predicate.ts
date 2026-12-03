@@ -247,9 +247,9 @@ function diffPackageSince(
 
   if (formattedLocation) {
     const subpackageExclusions = diffOpts?.independentSubpackages
-      ? findSubpackageDirs(formattedLocation).map((dir) => `:^${posix.join(formattedLocation, dir)}`)
+      ? findSubpackageDirs(formattedLocation).map((dir) => `:(exclude,literal)${posix.join(formattedLocation, dir)}`)
       : [];
-    args.push(formattedLocation, ...subpackageExclusions);
+    args.push(`:(literal)${formattedLocation}`, ...subpackageExclusions);
   } else {
     args.push('.');
   }
