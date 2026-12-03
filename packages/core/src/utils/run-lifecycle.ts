@@ -5,6 +5,8 @@ import type { LifecycleConfig } from '../models/interfaces.js';
 import type { Package } from '../package.js';
 import { npmConf } from '../utils/npm-conf.js';
 
+type OnScriptStart = () => (() => void) | undefined;
+
 // Serial queue: each lifecycle script runs after the previous one completes.
 let _serialQueue: Promise<void> = Promise.resolve();
 function addToSerialQueue<T>(fn: () => Promise<T>): Promise<T> {
@@ -47,7 +49,12 @@ function printCommandBanner(id: string, event: string, cmd: string, path: string
  * @param {string} stage
  * @param {LifecycleConfig} options
  */
-export function runLifecycle(pkg: Package, stage: string, options: LifecycleConfig): Promise<void> {
+export function runLifecycle(
+  pkg: Package,
+  stage: string,
+  options: LifecycleConfig,
+  onScriptStart?: OnScriptStart
+): Promise<void> {
   // back-compat for @lerna/npm-conf instances
   // unwrap Conf -> plain options when present
   if (options?.snapshot !== undefined) {
@@ -116,6 +123,7 @@ export function runLifecycle(pkg: Package, stage: string, options: LifecycleConf
   }
 
   return addToSerialQueue(async () => {
+    const onScriptEnd = onScriptStart?.();
     try {
       const { stdout } = await runScript({
         event: stage,
@@ -151,12 +159,14 @@ export function runLifecycle(pkg: Package, stage: string, options: LifecycleConf
 
       // stop the chain
       throw err;
+    } finally {
+      onScriptEnd?.();
     }
   });
 }
 
-export function createRunner(commandOptions: any) {
+export function createRunner(commandOptions: any, onScriptStart?: OnScriptStart) {
   const cfg = npmConf(commandOptions) as any; // pass Conf instance
 
-  return (pkg: Package, stage: string) => runLifecycle(pkg, stage, cfg);
+  return (pkg: Package, stage: string) => runLifecycle(pkg, stage, cfg, onScriptStart);
 }

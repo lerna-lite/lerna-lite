@@ -5,18 +5,27 @@ import { ConventionalGitClient, type GitLogTagsParams } from '@conventional-chan
  *
  * Reading tags walks the entire git history (`git log --decorate --date-order`), which is slow on large repositories
  * and is otherwise repeated for every versioned package (for its version bump recommendation and again for its changelog).
- * Call {@link clearCache} after operations that may change git refs (such as lifecycle scripts).
+ * Suspend the cache while lifecycle scripts can change git refs.
  */
 export class CachedTagsGitClient extends ConventionalGitClient {
   #tags?: Promise<string[]>;
+  #cacheSuspended = false;
 
   clearCache(): void {
     this.#tags = undefined;
   }
 
+  suspendCache(): () => void {
+    this.clearCache();
+    this.#cacheSuspended = true;
+    return () => {
+      this.#cacheSuspended = false;
+    };
+  }
+
   override async *getTags(params: GitLogTagsParams = {}): AsyncGenerator<string, void, unknown> {
     const isCustomScan = Object.values(params).some((value) => value !== undefined);
-    if (isCustomScan) {
+    if (this.#cacheSuspended || isCustomScan) {
       yield* super.getTags(params);
       return;
     }

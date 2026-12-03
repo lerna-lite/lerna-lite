@@ -38,6 +38,23 @@ async function initTaggedFixture() {
 }
 
 describe('CachedTagsGitClient', () => {
+  it('reads fresh tags throughout a lifecycle script and resumes caching afterward', async () => {
+    const cwd = await initTaggedFixture();
+    const gitClient = new CachedTagsGitClient(cwd);
+    expect(await gitClient.getLastSemverTag({ prefix: 'v' })).toBe('v1.1.0');
+
+    const resumeCache = gitClient.suspendCache();
+    expect(await gitClient.getLastSemverTag({ prefix: 'v' })).toBe('v1.1.0');
+    await gitTag(cwd, 'v1.2.0');
+    expect(await gitClient.getLastSemverTag({ prefix: 'v' })).toBe('v1.2.0');
+    resumeCache();
+
+    expect(await gitClient.getLastSemverTag({ prefix: 'v' })).toBe('v1.2.0');
+    const execStreamSpy = vi.spyOn(gitClient, 'execStream');
+    expect(await gitClient.getLastSemverTag({ prefix: 'v' })).toBe('v1.2.0');
+    expect(execStreamSpy).not.toHaveBeenCalled();
+  });
+
   it('scans the git history once for every semver tags read', async () => {
     const cwd = await initTaggedFixture();
     const gitClient = new CachedTagsGitClient(cwd);

@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { ValidationError } from '@lerna-lite/core';
@@ -81,7 +83,8 @@ export class GetChangelogConfig {
   ): Promise<Omit<ChangelogConfig, 'conventionalChangelog'>> {
     log.verbose('getChangelogConfig', 'Attempting to resolve preset %j', presetPackageName);
 
-    let config = await import(presetPackageName);
+    const specifier = isAbsolute(presetPackageName) ? pathToFileURL(presetPackageName).href : presetPackageName;
+    let config = await import(specifier);
 
     // using import() with local script presets might load it as module default, if so load this default
     if (config?.default) {

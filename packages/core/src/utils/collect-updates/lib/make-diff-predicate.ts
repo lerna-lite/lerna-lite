@@ -80,6 +80,15 @@ export function makeDiffPredicate(
     })
   );
 
+  const isNotIgnored = (file: string) => {
+    for (const notIgnored of ignoreFilters) {
+      if (!notIgnored(file)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
   if (ignoreFilters.size) {
     log.info('ignoring diff in paths matching', ignorePatterns.join(' '));
   }
@@ -99,9 +108,16 @@ export function makeDiffPredicate(
       }
     }
 
-    let changedFiles = repositoryDiff
-      ? diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts)
-      : diffPackageSince(committish, node.location, execOpts, diffOpts);
+    let changedFiles: string[];
+    if (repositoryDiff) {
+      const changes = diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts);
+      changedFiles = changes.map(({ path }) => path);
+      if (ignoreFilters.size && mayBeRenamedAway(changes, isNotIgnored)) {
+        changedFiles = diffPackageSince(committish, node.location, execOpts, diffOpts);
+      }
+    } else {
+      changedFiles = diffPackageSince(committish, node.location, execOpts, diffOpts);
+    }
     let hasDiff = changedFiles.length > 0;
 
     if (!hasDiff) {
@@ -110,14 +126,7 @@ export function makeDiffPredicate(
       log.silly('found diff in', changedFiles.join('\n'));
 
       if (ignoreFilters.size) {
-        changedFiles = changedFiles.filter((file) => {
-          for (const ignored of ignoreFilters) {
-            if (!ignored(file)) {
-              return false;
-            }
-          }
-          return true;
-        });
+        changedFiles = changedFiles.filter(isNotIgnored);
       }
 
       hasDiff = changedFiles.length > 0;
@@ -154,21 +163,51 @@ export function makeDiffPredicate(
   };
 }
 
+interface FileChange {
+  /** git status letter, e.g. "A", "D" or "M" */
+  status: string;
+  /** path relative to the git repository root */
+  path: string;
+}
+
 interface RepositoryDiff {
   /** path of the project root (`execOpts.cwd`) relative to the git repository root, e.g. "" or "js/" */
   rootPrefix: string;
-  /** files changed since the committish, relative to the git repository root */
-  changedFiles: string[];
+  /** files changed since the committish, renames being listed as a deletion and an addition */
+  changes: FileChange[];
 }
 
 function isMaxBufferError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOBUFS';
 }
 
-function gitDiffArgs(committish: string): string[] {
-  // file paths must stay relative to the repository root to be matched with package locations, and renames are listed
-  // as a deleted and an added file, so that a file moved between two packages is a change in both packages
-  return ['-c', 'diff.relative=false', 'diff', '--name-only', '--no-renames', '-z', committish, '--'];
+/** file paths must stay relative to the repository root to be matched with package locations */
+function gitDiffArgs(committish: string, formatArgs: string[]): string[] {
+  return ['-c', 'diff.relative=false', 'diff', ...formatArgs, '-z', committish, '--'];
+}
+
+/**
+ * A package-scoped diff detects renames and only lists their destination, which only differs from the rename-less
+ * repository diff when an in-package deletion pairs with an in-package addition. So a scoped diff is only needed when
+ * every file left after the ignore filters is a deletion and the package also has an addition.
+ */
+function mayBeRenamedAway(changes: FileChange[], isNotIgnored: (file: string) => boolean): boolean {
+  let hasRemainingDeletion = false;
+  let hasAddition = false;
+  for (const { status, path } of changes) {
+    hasAddition ||= status === 'A';
+    if (isNotIgnored(path)) {
+      if (status !== 'D') {
+        return false;
+      }
+      hasRemainingDeletion = true;
+    }
+  }
+  return hasRemainingDeletion && hasAddition;
+}
+
+function isLiteralPathspecsEnv(): boolean {
+  return /^(1|true|yes|on)$/i.test(process.env.GIT_LITERAL_PATHSPECS ?? '');
 }
 
 function findSubpackageDirs(formattedLocation: string): string[] {
@@ -185,13 +224,19 @@ function findSubpackageDirs(formattedLocation: string): string[] {
  */
 function diffRepositorySince(committish: string, execOpts: ExecOpts): RepositoryDiff {
   const rootPrefix = execSync('git', ['rev-parse', '--show-prefix'], execOpts);
-  const diff = execSync('git', gitDiffArgs(committish), execOpts);
+  // skipping rename detection keeps the single repository-wide diff cheap
+  const fields = execSync('git', gitDiffArgs(committish, ['--name-status', '--no-renames']), execOpts).split('\0');
+  const changes: FileChange[] = [];
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    changes.push({ status: fields[index], path: fields[index + 1] });
+  }
 
-  return { rootPrefix, changedFiles: diff.split('\0').filter(Boolean) };
+  return { rootPrefix, changes };
 }
 
 /**
- * Fallback for when the repository-wide diff overflows `maxBuffer`: runs a scoped `git diff` for a single package.
+ * Runs a scoped `git diff` for a single package, when the repository-wide diff overflows `maxBuffer`
+ * or when renames detected within the package may affect the ignore patterns.
  */
 function diffPackageSince(
   committish: string,
@@ -202,13 +247,16 @@ function diffPackageSince(
   const formattedLocation = slash(relative(execOpts.cwd, location));
   log.silly('checking diff', formattedLocation);
 
-  const args = gitDiffArgs(committish);
+  const args = gitDiffArgs(committish, ['--name-only']);
 
   if (formattedLocation) {
-    const subpackageExclusions = diffOpts?.independentSubpackages
-      ? findSubpackageDirs(formattedLocation).map((dir) => `:^${posix.join(formattedLocation, dir)}`)
-      : [];
-    args.push(formattedLocation, ...subpackageExclusions);
+    // git already treats every pathspec literally and stops parsing `:(...)` magic with GIT_LITERAL_PATHSPECS
+    const literal = isLiteralPathspecsEnv() ? '' : ':(literal)';
+    const subpackageExclusions =
+      diffOpts?.independentSubpackages && literal
+        ? findSubpackageDirs(formattedLocation).map((dir) => `:(exclude,literal)${posix.join(formattedLocation, dir)}`)
+        : [];
+    args.push(`${literal}${formattedLocation}`, ...subpackageExclusions);
   } else {
     args.push('.');
   }
@@ -218,7 +266,7 @@ function diffPackageSince(
 }
 
 /**
- * Returns the changed files located in a package, like `git diff --name-only <committish> -- <location>` would.
+ * Returns the changes located in a package, like `git diff --no-renames <committish> -- <location>` would.
  * @param {RepositoryDiff} repositoryDiff
  * @param {string} location
  * @param {ExecOpts} execOpts
@@ -230,25 +278,21 @@ function diffSinceIn(
   location: string,
   execOpts: ExecOpts,
   diffOpts: { independentSubpackages?: boolean }
-): string[] {
+): FileChange[] {
   const formattedLocation = slash(relative(execOpts.cwd, location));
   log.silly('checking diff', formattedLocation);
 
-  // avoid same-directory path.relative() === ""
-  if (!formattedLocation) {
-    return repositoryDiff.changedFiles;
-  }
-
-  const packagePath = posix.join(repositoryDiff.rootPrefix, formattedLocation);
+  const packagePath = posix.join(repositoryDiff.rootPrefix, formattedLocation || '.').replace(/\/$/, '');
 
   // optionally exclude sub-packages
-  const subpackagePaths = diffOpts?.independentSubpackages
-    ? findSubpackageDirs(formattedLocation).map((dir) => posix.join(packagePath, dir))
-    : [];
+  const subpackagePaths =
+    formattedLocation && diffOpts?.independentSubpackages
+      ? findSubpackageDirs(formattedLocation).map((dir) => posix.join(packagePath, dir))
+      : [];
 
-  return repositoryDiff.changedFiles.filter(
-    (file) => isInDirectory(file, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(file, subpackagePath))
-  );
+  const includes = (file: string) =>
+    isInDirectory(file, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(file, subpackagePath));
+  return repositoryDiff.changes.filter(({ path }) => includes(path));
 }
 
 /** Matches a path like a git pathspec of a directory, "." being the repository root */
