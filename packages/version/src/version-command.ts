@@ -29,6 +29,7 @@ import zeptomatch from 'zeptomatch';
 
 import { COMMENT_FILTER_KEYWORDS_CSV, COMMENT_ISSUE, COMMENT_PULL_REQUEST } from './constant.js';
 import { applyBuildMetadata } from './conventional-commits/apply-build-metadata.js';
+import { CachedTagsGitClient } from './conventional-commits/cached-tags-git-client.js';
 import { getCommitsSinceLastRelease } from './conventional-commits/get-commits-since-last-release.js';
 import { recommendVersion } from './conventional-commits/recommend-version.js';
 import { updateChangelog } from './conventional-commits/update-changelog.js';
@@ -86,6 +87,18 @@ export class VersionCommand extends Command<VersionCommandOption> {
   updates: PackageGraphNode[] = [];
   updatesVersions?: Map<string, string>;
   premajorVersionBump?: 'default' | 'force-patch';
+  #conventionalGitClient?: CachedTagsGitClient;
+
+  /** git client shared by the conventional-commits version recommendations and changelogs, so that git tags are only read once per run */
+  get conventionalGitClient(): CachedTagsGitClient | undefined {
+    // When only a single recommendation runs with changelogs disabled, there is no second lookup to amortize
+    // draining the full git history, so fall back to the default streaming ConventionalGitClient.
+    if (this.options.changelog === false && this.updates.length <= 1) {
+      return undefined;
+    }
+    this.#conventionalGitClient ??= new CachedTagsGitClient(process.cwd());
+    return this.#conventionalGitClient;
+  }
 
   get otherCommandConfigs(): string[] {
     // back-compat
@@ -344,7 +357,21 @@ export class VersionCommand extends Command<VersionCommandOption> {
       this.logger.info('version', 'rooted leaf detected, skipping synthetic root lifecycles');
     }
 
-    this.runPackageLifecycle = createRunner({ ...this.options, stdio: 'inherit' });
+    const runLifecycle = createRunner({ ...this.options, stdio: 'inherit' });
+    const ignoreScripts = Boolean(
+      this.options.ignoreScripts || (this.options as { 'ignore-scripts'?: boolean })['ignore-scripts']
+    );
+
+    this.runPackageLifecycle = async (pkg: Package, stage: string) => {
+      const hasScript = !ignoreScripts && Boolean(pkg.scripts?.[stage]);
+      try {
+        await runLifecycle(pkg, stage);
+      } finally {
+        if (hasScript) {
+          this.#conventionalGitClient?.clearCache();
+        }
+      }
+    };
 
     // don't execute recursively if run from a poorly-named script
     this.runRootLifecycle = /^(pre|post)?version$/.test(process.env.npm_lifecycle_event as string)
@@ -585,6 +612,7 @@ export class VersionCommand extends Command<VersionCommandOption> {
           type,
           {
             changelogPreset,
+            gitClient: this.conventionalGitClient,
             rootPath,
             tagPrefix: this.tagPrefix,
             prereleaseId: getPrereleaseId(node),
@@ -705,6 +733,7 @@ export class VersionCommand extends Command<VersionCommandOption> {
       actions.push((pkg: Package) =>
         updateChangelog(pkg, type, {
           changelogPreset,
+          gitClient: this.conventionalGitClient,
           rootPath,
           tagPrefix: this.tagPrefix,
           changelogIncludeCommitsGitAuthor: this.changelogIncludeCommitsGitAuthor,
@@ -807,6 +836,7 @@ export class VersionCommand extends Command<VersionCommandOption> {
         chain = chain.then(() =>
           updateChangelog(this.project.manifest, 'root', {
             changelogPreset,
+            gitClient: this.conventionalGitClient,
             rootPath,
             tagPrefix: this.tagPrefix,
             version: this.globalVersion,

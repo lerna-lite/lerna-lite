@@ -31,6 +31,7 @@ export async function updateChangelog(pkg: Package, type: ChangelogType, updateO
     changelogIncludeCommitsClientLogin,
     changelogHeaderMessage = '',
     commitsSinceLastRelease,
+    gitClient,
     rootPath,
     tagPrefix = 'v',
     version,
@@ -82,7 +83,7 @@ export async function updateChangelog(pkg: Package, type: ChangelogType, updateO
   }
 
   // generate the markdown for the upcoming release.
-  const changelogStream = new ConventionalChangelog()
+  const changelogStream = new ConventionalChangelog(gitClient)
     .readPackage(pkgPath)
     .config(changelogConfig)
     .options(ccOptions)
