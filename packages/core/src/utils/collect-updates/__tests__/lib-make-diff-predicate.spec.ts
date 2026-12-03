@@ -29,7 +29,8 @@ function setup(changes: string | string[], rootPrefix = '') {
 }
 
 function diffArgs(committish: string, format = '--name-status') {
-  return ['-c', 'diff.relative=false', 'diff', format, '-z', committish, '--'];
+  const formatArgs = format === '--name-status' ? [format, '--no-renames'] : [format];
+  return ['-c', 'diff.relative=false', 'diff', ...formatArgs, '-z', committish, '--'];
 }
 
 function createNode(location: string) {
@@ -75,6 +76,45 @@ test('matches changed files when the project root is a subdirectory of the git r
 
   expect(hasDiff(createNode('/repo/js/packages/pkg-1'))).toBe(true);
   expect(hasDiff(createNode('/repo/js/packages/pkg-2'))).toBe(false);
+});
+
+describe('package-scoped rename recheck with ignore patterns', () => {
+  function setupStatuses(repositoryDiff: string, packageDiff = '') {
+    (childProcesses.execSync as Mock).mockImplementation((_command: string, args: string[]) =>
+      args[0] === 'rev-parse' ? '' : args.includes('--name-status') ? repositoryDiff : packageDiff
+    );
+  }
+
+  test('skips the scoped diff when a non-deleted file remains after filtering', () => {
+    setupStatuses('D\0packages/pkg-1/old.js\0A\0packages/pkg-1/new.md\0M\0packages/pkg-1/index.js\0');
+
+    const hasDiff = makeDiffPredicate('v1.0.0', { cwd: '/test' }, ['*.md'], [], {});
+
+    expect(hasDiff(createNode('/test/packages/pkg-1'))).toBe(true);
+    expect(childProcesses.execSync).toHaveBeenCalledTimes(2);
+  });
+
+  test('skips the scoped diff when the package has no addition to pair a deletion with', () => {
+    setupStatuses('D\0packages/pkg-1/old.js\0A\0packages/pkg-2/new.md\0');
+
+    const hasDiff = makeDiffPredicate('v1.0.0', { cwd: '/test' }, ['*.md'], [], {});
+
+    expect(hasDiff(createNode('/test/packages/pkg-1'))).toBe(true);
+    expect(hasDiff(createNode('/test/packages/pkg-2'))).toBe(false);
+    expect(childProcesses.execSync).toHaveBeenCalledTimes(2);
+  });
+
+  test('uses the scoped diff when only deletions remain and the package has an addition', () => {
+    setupStatuses('D\0packages/pkg-1/old.js\0A\0packages/pkg-1/new.md\0', 'packages/pkg-1/new.md\0');
+
+    const hasDiff = makeDiffPredicate('v1.0.0', { cwd: '/test' }, ['*.md'], [], {});
+
+    expect(hasDiff(createNode('/test/packages/pkg-1'))).toBe(false);
+    expect(childProcesses.execSync).toHaveBeenCalledTimes(3);
+    expect(childProcesses.execSync).toHaveBeenLastCalledWith('git', [...diffArgs('v1.0.0', '--name-only'), 'packages/pkg-1'], {
+      cwd: '/test',
+    });
+  });
 });
 
 test('falls back to scoped per-package git diff when repository diff throws ENOBUFS', () => {
