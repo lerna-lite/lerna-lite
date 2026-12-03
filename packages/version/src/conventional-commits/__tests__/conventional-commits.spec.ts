@@ -5,7 +5,7 @@ import type { Package } from '@lerna-lite/core';
 import { Project } from '@lerna-lite/core';
 import { gitAdd, gitCommit, gitTag, initFixtureFactory } from '@lerna-test/helpers';
 import serializeChangelog from '@lerna-test/helpers/serializers/serialize-changelog.js';
-import { beforeEach, describe, expect, it, test } from 'vitest';
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 
 import { applyBuildMetadata } from '../../conventional-commits/apply-build-metadata.js';
 import { recommendVersion } from '../../conventional-commits/recommend-version.js';
@@ -565,6 +565,60 @@ describe('conventional-commits', () => {
       const config = await GetChangelogConfig.getChangelogConfig('./scripts/local-preset-template', cwd);
 
       expect(config.writer?.template).toBeTypeOf('function');
+    });
+
+    it('shares a single preset resolution between concurrent calls and caches the resolved config', async () => {
+      const cwd = await initFixture('fixed');
+      GetChangelogConfig.cfgCache.clear();
+      const resolveConfigSpy = vi.spyOn(GetChangelogConfig, 'resolveConfigPromise');
+
+      try {
+        const [config1, config2] = await Promise.all([
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwd),
+        ]);
+
+        expect(config1).toBe(config2);
+        expect(resolveConfigSpy).toHaveBeenCalledTimes(1);
+
+        const cached = GetChangelogConfig.cfgCache.get(`${pathResolve(cwd, './scripts/local-preset')}{}`);
+        expect(cached).toBe(config1);
+        expect(cached?.writer).toBeDefined();
+      } finally {
+        resolveConfigSpy.mockRestore();
+      }
+    });
+
+    it('resolves and caches relative presets independently per rootPath', async () => {
+      const [cwdA, cwdB] = await Promise.all([initFixture('fixed'), initFixture('fixed')]);
+      GetChangelogConfig.cfgCache.clear();
+      const resolveConfigSpy = vi.spyOn(GetChangelogConfig, 'resolveConfigPromise');
+
+      try {
+        const [configA, configB] = await Promise.all([
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwdA),
+          GetChangelogConfig.getChangelogConfig('./scripts/local-preset', cwdB),
+        ]);
+
+        const expectedPathA = pathResolve(cwdA, './scripts/local-preset');
+        const expectedPathB = pathResolve(cwdB, './scripts/local-preset');
+
+        expect(resolveConfigSpy).toHaveBeenCalledTimes(2);
+        expect(resolveConfigSpy).toHaveBeenCalledWith(expectedPathA, {});
+        expect(resolveConfigSpy).toHaveBeenCalledWith(expectedPathB, {});
+        expect(configA).not.toBe(configB);
+        expect(GetChangelogConfig.cfgCache.get(`${expectedPathA}{}`)).toBe(configA);
+        expect(GetChangelogConfig.cfgCache.get(`${expectedPathB}{}`)).toBe(configB);
+      } finally {
+        resolveConfigSpy.mockRestore();
+      }
+    });
+
+    it('does not cache a failed preset resolution', async () => {
+      const cwd = await initFixture('fixed');
+
+      await expect(GetChangelogConfig.getChangelogConfig('garbage', cwd)).rejects.toThrow('Unable to load conventional-changelog preset');
+      expect(GetChangelogConfig.cfgCache.has('garbage{}')).toBe(false);
     });
 
     it('supports preset writers without a template', async () => {

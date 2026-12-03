@@ -577,7 +577,8 @@ export class VersionCommand extends Command<VersionCommandOption> {
       this.setGlobalVersionFloor();
     }
 
-    const versions: Map<string, string> = await this.reduceVersions(
+    const recommendedVersions = await pMap(
+      this.updates,
       (node) =>
         recommendVersion(
           node,
@@ -591,7 +592,11 @@ export class VersionCommand extends Command<VersionCommandOption> {
             buildMetadata,
           },
           this.premajorVersionBump
-        ) as any
+        ),
+      { concurrency: this.concurrency }
+    );
+    const versions = new Map<string, string>(
+      this.updates.map((node, index) => [node.name, recommendedVersions[index] as string])
     );
 
     if (type === 'fixed') {
