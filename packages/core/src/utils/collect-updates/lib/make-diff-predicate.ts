@@ -206,6 +206,10 @@ function mayBeRenamedAway(changes: FileChange[], isNotIgnored: (file: string) =>
   return hasRemainingDeletion && hasAddition;
 }
 
+function isLiteralPathspecsEnv(): boolean {
+  return /^(1|true|yes|on)$/i.test(process.env.GIT_LITERAL_PATHSPECS ?? '');
+}
+
 function findSubpackageDirs(formattedLocation: string): string[] {
   return globSync('**/*/package.json', {
     cwd: formattedLocation,
@@ -246,10 +250,13 @@ function diffPackageSince(
   const args = gitDiffArgs(committish, ['--name-only']);
 
   if (formattedLocation) {
-    const subpackageExclusions = diffOpts?.independentSubpackages
-      ? findSubpackageDirs(formattedLocation).map((dir) => `:(exclude,literal)${posix.join(formattedLocation, dir)}`)
-      : [];
-    args.push(`:(literal)${formattedLocation}`, ...subpackageExclusions);
+    // git already treats every pathspec literally and stops parsing `:(...)` magic with GIT_LITERAL_PATHSPECS
+    const literal = isLiteralPathspecsEnv() ? '' : ':(literal)';
+    const subpackageExclusions =
+      diffOpts?.independentSubpackages && literal
+        ? findSubpackageDirs(formattedLocation).map((dir) => `:(exclude,literal)${posix.join(formattedLocation, dir)}`)
+        : [];
+    args.push(`${literal}${formattedLocation}`, ...subpackageExclusions);
   } else {
     args.push('.');
   }

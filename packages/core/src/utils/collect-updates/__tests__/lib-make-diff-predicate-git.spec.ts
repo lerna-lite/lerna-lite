@@ -2,7 +2,7 @@ import { rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { gitAdd, gitCheckout, gitCommit, initFixtureFactory } from '@lerna-test/helpers';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { execSync } from '../../../child-process.js';
 import type { PackageGraphNode } from '../../../package-graph/lib/package-graph-node.js';
@@ -36,7 +36,7 @@ describe('makeDiffPredicate() with real git', () => {
       const hasDiff = makeDiffPredicate('HEAD', { cwd, maxBuffer }, ['*.md'], [], {});
       expect(hasDiff(createNode(pkg))).toBe(false);
     }
-  });
+  }, 30_000);
 
   test('disambiguates a committish that matches a directory name', async () => {
     const cwd = await initFixture('normal');
@@ -81,7 +81,17 @@ describe('makeDiffPredicate() with real git', () => {
 
     expect(hasDiff(createNode(join(cwd, 'packages/package-1'), 'package-1'))).toBe(true);
     expect(hasDiff(createNode(join(cwd, 'packages/package-2'), 'package-2'))).toBe(false);
-  });
+
+    // git doesn't parse pathspec magic such as `:(literal)` when GIT_LITERAL_PATHSPECS is enabled
+    vi.stubEnv('GIT_LITERAL_PATHSPECS', '1');
+    try {
+      const hasLiteralDiff = makeDiffPredicate('HEAD~1', { cwd, maxBuffer: 1024 }, undefined, [], {});
+      expect(hasLiteralDiff(createNode(join(cwd, 'packages/package-1'), 'package-1'))).toBe(true);
+      expect(hasLiteralDiff(createNode(join(cwd, 'packages/package-2'), 'package-2'))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 30_000);
 
   test('applies ignore patterns to rename destinations within a package and to both sides across packages', async () => {
     const cwd = await initFixture('normal');
