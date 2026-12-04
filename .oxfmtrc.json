@@ -7,7 +7,7 @@
   "bracketSameLine": false,
   "insertFinalNewline": true,
   "trailingComma": "es5",
-  "ignorePatterns": ["**/*.{md}", "**/__fixtures__/**/*.*", "**/__mocks__/**/*.*"],
+  "ignorePatterns": ["**/*.{md,yml,yaml}", "**/dist/**", "**/__fixtures__/**/*.*", "**/__mocks__/**/*.*", "lerna.json"],
   "sortImports": {
     "partitionByNewline": false,
     "partitionByComment": false,
