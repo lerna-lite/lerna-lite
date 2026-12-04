@@ -4,6 +4,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
+
+### Bug Fixes
+
+* preserve package selection across renames and refresh changelog … ([#1470](https://github.com/lerna-lite/lerna-lite/issues/1470)) ([3b83661](https://github.com/lerna-lite/lerna-lite/commit/3b836611facd237ce5cbe047660a98184c9b89fb)) - by @ghiscoding
+
+### Performance Improvements
+
+* **core:** detect changed packages with a single git diff ([#1464](https://github.com/lerna-lite/lerna-lite/issues/1464)) ([f401991](https://github.com/lerna-lite/lerna-lite/commit/f40199106d4ef54137a501f6596bc2ba4370850f)) - by @ghoullier
+* **version:** recommend conventional-commits versions concurrently ([#1462](https://github.com/lerna-lite/lerna-lite/issues/1462)) ([3c88089](https://github.com/lerna-lite/lerna-lite/commit/3c88089fdad5f388c51b23d8023a6501906476d1)) - by @ghoullier
+* **version:** share a memoized git tags client per version run ([#1463](https://github.com/lerna-lite/lerna-lite/issues/1463)) ([22bc970](https://github.com/lerna-lite/lerna-lite/commit/22bc97073d0a34cb8ca78d110af3879266d4aa3f)) - by @ghoullier
+
 ## [5.9.0](https://github.com/lerna-lite/lerna-lite/compare/v5.8.0...v5.9.0) (2026-11-16)
 
 **Note:** Version bump only for package @lerna-lite/version

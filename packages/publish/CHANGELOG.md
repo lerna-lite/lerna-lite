@@ -4,6 +4,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1460](https://github.com/lerna-lite/lerna-lite/issues/1460)) ([afcea4e](https://github.com/lerna-lite/lerna-lite/commit/afcea4e47c2b9ff4356ca78c2c2e0576e598e374)) - by @renovate[bot]
+* **deps:** update tar (node-tar) v8.1.2 to resolve CVEs ([#1472](https://github.com/lerna-lite/lerna-lite/issues/1472)) ([f7dd646](https://github.com/lerna-lite/lerna-lite/commit/f7dd64677fce58785a51a33acc0617ae275f125f)) - by @ghiscoding
+* **publish:** upgrade `tar` (aka `node-tar`) to v8 ([#1467](https://github.com/lerna-lite/lerna-lite/issues/1467)) ([06268b9](https://github.com/lerna-lite/lerna-lite/commit/06268b9ab4732536467bbefdbe42d7525a1aaec2)) - by @ghiscoding
+
 ## [5.9.0](https://github.com/lerna-lite/lerna-lite/compare/v5.8.0...v5.9.0) (2026-11-16)
 
 ### Features

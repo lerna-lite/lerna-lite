@@ -4,6 +4,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
+
+### Bug Fixes
+
+* **deps:** update inquirer packages ([#1461](https://github.com/lerna-lite/lerna-lite/issues/1461)) ([e99cc42](https://github.com/lerna-lite/lerna-lite/commit/e99cc4264b271e5f1ac4a007891188350f9ccafa)) - by @renovate[bot]
+* preserve package selection across renames and refresh changelog … ([#1470](https://github.com/lerna-lite/lerna-lite/issues/1470)) ([3b83661](https://github.com/lerna-lite/lerna-lite/commit/3b836611facd237ce5cbe047660a98184c9b89fb)) - by @ghiscoding
+
+### Performance Improvements
+
+* **core:** detect changed packages with a single git diff ([#1464](https://github.com/lerna-lite/lerna-lite/issues/1464)) ([f401991](https://github.com/lerna-lite/lerna-lite/commit/f40199106d4ef54137a501f6596bc2ba4370850f)) - by @ghoullier
+
 ## [5.9.0](https://github.com/lerna-lite/lerna-lite/compare/v5.8.0...v5.9.0) (2026-11-16)
 
 ### Features

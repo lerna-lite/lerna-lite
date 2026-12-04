@@ -4,6 +4,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1460](https://github.com/lerna-lite/lerna-lite/issues/1460)) ([afcea4e](https://github.com/lerna-lite/lerna-lite/commit/afcea4e47c2b9ff4356ca78c2c2e0576e598e374)) - by @renovate[bot]
+* **deps:** update inquirer packages ([#1461](https://github.com/lerna-lite/lerna-lite/issues/1461)) ([e99cc42](https://github.com/lerna-lite/lerna-lite/commit/e99cc4264b271e5f1ac4a007891188350f9ccafa)) - by @renovate[bot]
+* **deps:** update tar (node-tar) v8.1.2 to resolve CVEs ([#1472](https://github.com/lerna-lite/lerna-lite/issues/1472)) ([f7dd646](https://github.com/lerna-lite/lerna-lite/commit/f7dd64677fce58785a51a33acc0617ae275f125f)) - by @ghiscoding
+* preserve package selection across renames and refresh changelog … ([#1470](https://github.com/lerna-lite/lerna-lite/issues/1470)) ([3b83661](https://github.com/lerna-lite/lerna-lite/commit/3b836611facd237ce5cbe047660a98184c9b89fb)) - by @ghiscoding
+* **publish:** upgrade `tar` (aka `node-tar`) to v8 ([#1467](https://github.com/lerna-lite/lerna-lite/issues/1467)) ([06268b9](https://github.com/lerna-lite/lerna-lite/commit/06268b9ab4732536467bbefdbe42d7525a1aaec2)) - by @ghiscoding
+
+### Performance Improvements
+
+* **core:** detect changed packages with a single git diff ([#1464](https://github.com/lerna-lite/lerna-lite/issues/1464)) ([f401991](https://github.com/lerna-lite/lerna-lite/commit/f40199106d4ef54137a501f6596bc2ba4370850f)) - by @ghoullier
+* **version:** recommend conventional-commits versions concurrently ([#1462](https://github.com/lerna-lite/lerna-lite/issues/1462)) ([3c88089](https://github.com/lerna-lite/lerna-lite/commit/3c88089fdad5f388c51b23d8023a6501906476d1)) - by @ghoullier
+* **version:** share a memoized git tags client per version run ([#1463](https://github.com/lerna-lite/lerna-lite/issues/1463)) ([22bc970](https://github.com/lerna-lite/lerna-lite/commit/22bc97073d0a34cb8ca78d110af3879266d4aa3f)) - by @ghoullier
+
 ## [5.9.0](https://github.com/lerna-lite/lerna-lite/compare/v5.8.0...v5.9.0) (2026-11-16)
 
 ### Features
