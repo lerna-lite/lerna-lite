@@ -44,7 +44,6 @@ minimumReleaseAge: 5760
 minimumReleaseAgeExclude:
   - '@lerna-lite/*'
   - tar@8.1.2
-  - minimatch@11.0.10
 
 overrides:
   brace-expansion: ^5.0.13
@@ -56,7 +55,6 @@ overrides:
   http-cache-semantics: ^4.3.0
   ip-address: ^10.7.6
   js-yaml: ^5.5.0
-  minimatch: ^11.0.10
   postcss-selector-parser: ^7.1.8
   proxy-addr: ^2.0.8
   qs: ^6.17.1
