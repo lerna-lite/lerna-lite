@@ -454,8 +454,8 @@ importers:
         specifier: ^13.0.1
         version: 13.0.1
       tar:
-        specifier: ^8.0.5
-        version: 8.0.5
+        specifier: ^8.1.2
+        version: 8.1.2
       verkit:
         specifier: 'catalog:'
         version: 0.5.0
@@ -3303,8 +3303,8 @@ packages:
     resolution: {integrity: sha512-lkukzdoGngZHJZXxW4S/E4Fp9ghTDlyZXrQGRNoJ/LXvDKcXUTq2sg5yQe74po7Voea6n/IN09+wE/QvJMiifA==}
     engines: {node: '>=18'}
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.1.2:
+    resolution: {integrity: sha512-yzdgDKPqRFlEYBtTJVP91hT2zyTwadRzAALlGccmGhNYucV2iJyShQLTdSAh/YY9efLmjNjkktsvAwhVg6Sifw==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -6315,7 +6315,7 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tar@8.0.5: {}
+  tar@8.1.2: {}
 
   teex@1.0.1:
     dependencies:
