@@ -105,6 +105,7 @@ test('getUnpublishedPackages with strict-ssl = false', async () => {
 
 test.each([
   { concurrency: undefined, expected: 4 },
+  { concurrency: NaN, expected: 4 },
   { concurrency: 2, expected: 4 },
   { concurrency: 5, expected: 5 },
 ])('getUnpublishedPackages with concurrency = $concurrency looks up $expected packages at a time', async ({ concurrency, expected }) => {

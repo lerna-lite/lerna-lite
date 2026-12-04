@@ -41,7 +41,9 @@ export function getUnpublishedPackages(
     );
   };
 
-  chain = chain.then(() => pMap(graphNodesToCheck, mapper, { concurrency: Math.max(concurrency, MIN_LOOKUP_CONCURRENCY) }));
+  const lookupConcurrency = Math.max(MIN_LOOKUP_CONCURRENCY, Number(concurrency) || MIN_LOOKUP_CONCURRENCY);
+
+  chain = chain.then(() => pMap(graphNodesToCheck, mapper, { concurrency: lookupConcurrency }));
 
   return chain.then((results) => results.filter(Boolean));
 }
