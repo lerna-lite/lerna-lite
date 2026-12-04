@@ -3,7 +3,6 @@ import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -159,7 +158,7 @@ describe('lerna watch lifecycle', () => {
         expect(records).toHaveLength(1);
         expect(records[0].binary).toBe('active');
         expect(records[0].cwd).toBe(join(root, 'packages/foobar'));
-        // cmd.exe uses %VAR%; cross-env-shell covers portable $VAR expansion below.
+        // cmd.exe uses %VAR%; a $VAR expanding wrapper covers portable expansion below.
         expect(records[0].args).toEqual(['run', '-r', '--filter', process.platform === 'win32' ? '$LERNA_PACKAGE_NAME' : 'foobar', 'dev']);
       },
       { timeout: 10000 }
@@ -168,13 +167,23 @@ describe('lerna watch lifecycle', () => {
     expect(output).not.toContain('DEP0190');
   });
 
-  it.each([false, true])('preserves PR #1411 cross-env-shell expansion and PATH resolution (stream=%s)', async (stream) => {
+  it.each([false, true])('preserves portable $VAR expansion through a wrapper and PATH resolution (stream=%s)', async (stream) => {
     await writeFile(join(root, 'packages/foo/package.json'), JSON.stringify({ name: '@scope/foo', version: '1.0.0' }));
     const env = await createPackageManagerShims();
-    const crossEnvShell = fileURLToPath(import.meta.resolve('cross-env/bin/cross-env-shell'));
+    // minimal stand-in for a cross-platform wrapper: expand `$VAR` from the env, then run the command in a shell
+    const expandEnvShell = join(root, 'expand-env-shell.cjs');
+    await writeFile(
+      expandEnvShell,
+      `
+      const { spawnSync } = require('node:child_process');
+      // cmd.exe does not treat single quotes as quoting characters, so strip them like cross-platform wrappers do
+      const command = process.argv.slice(2).join(' ').replace(/^'([\\s\\S]*)'$/, '$1').replace(/\\$(\\w+)/g, (_, name) => process.env[name] ?? '');
+      process.exit(spawnSync(command, { shell: true, stdio: 'inherit' }).status ?? 1);
+    `
+    );
     await start(stream ? ['--stream'] : [], 'runner.cjs', {
       shell: true,
-      command: [shellPath(process.execPath), shellPath(crossEnvShell), "'pnpm run -r --filter $LERNA_PACKAGE_NAME dev'"],
+      command: [shellPath(process.execPath), shellPath(expandEnvShell), "'pnpm run -r --filter $LERNA_PACKAGE_NAME dev'"],
       env,
     });
     await writeFile(join(root, 'packages/foobar/first.ts'), 'first');

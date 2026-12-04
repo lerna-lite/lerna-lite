@@ -94,7 +94,7 @@ When using `npx`, the `-c` option must be used if also providing variables for s
 $ npx -c 'lerna watch -- echo \$LERNA_PACKAGE_NAME \$LERNA_FILE_CHANGES'
 ```
 
-> **Note** environment variables on Windows platform need to be wrapped between two `%` (e.g. `%LERNA_PACKAGE_NAME%`), you could also install [cross-env](https://www.npmjs.com/package/cross-env) to be cross-platform.
+> **Note** environment variables on Windows platform need to be wrapped between two `%` (e.g. `%LERNA_PACKAGE_NAME%`). To be cross-platform, you can move the command into its own npm script and enable pnpm [`shellEmulator`](https://pnpm.io/settings#shellemulator) (in `pnpm-workspace.yaml`), which expands `$VAR` the same way on every OS.
 
 ```sh
 # On Windows
@@ -102,9 +102,10 @@ $ npx -c 'lerna watch -- echo \$LERNA_PACKAGE_NAME \$LERNA_FILE_CHANGES'
   "watch-files": "lerna watch -- echo \"Watch file %LERNA_FILE_CHANGES% in package %LERNA_PACKAGE_NAME%\""
 }
 
-# On Windows with cross-env (cross platform)
+# Cross-platform with pnpm `shellEmulator: true`
 "scripts": {
-  "watch-files": "lerna watch -- cross-env-shell echo \"Watch file $LERNA_FILE_CHANGES in package $LERNA_PACKAGE_NAME\""
+  "watch-files": "lerna watch -- pnpm -w run --silent echo-changes",
+  "echo-changes": "echo \"Watch file $LERNA_FILE_CHANGES in package $LERNA_PACKAGE_NAME\""
 }
 ```
 
@@ -235,14 +236,15 @@ This option can be useful when piping results to other processes, such as editor
 By default, `lerna watch` runs the given command within a system shell (e.g., `/bin/sh` on Unix or `cmd.exe` on Windows). Pass `--no-shell` to disable this behavior and spawn the process directly.
 
 ```sh
-# Run a dev task on file changes without an extra shell layer to avoid Node.js warnings
-$ lerna watch --no-shell --scope=pkg-1 -- cross-env-shell 'pnpm run dev --filter $LERNA_PACKAGE_NAME'
+# Run a Node script on file changes without an extra shell layer to avoid Node.js warnings
+# (the script can read `process.env.LERNA_PACKAGE_NAME` and `process.env.LERNA_FILE_CHANGES`)
+$ lerna watch --no-shell --scope=pkg-1 -- node ./scripts/on-change.mjs
 ```
 
 This option is particularly useful for:
 
 - **Silencing `DEP0190` Warnings**: Modern Node.js versions (v20+) emit the [`DEP0190` DeprecationWarning](https://nodejs.org/api/deprecations.html#dep0190-passing-args-to-nodechild-process-execfilespawn-with-shell-option) when passing raw strings containing environment variables to a shell. This is especially relevant in `watch` mode, where commands are triggered frequently.
-- **Cross-Platform Reliability**: Bypassing the system shell ensures that tools like `cross-env-shell` handle variable expansion (like `$LERNA_FILE_CHANGES`) consistently without interference from different system shells (e.g., Bash vs. Dash).
+- **Cross-Platform Reliability**: Bypassing the system shell lets the spawned program read variables (like `$LERNA_FILE_CHANGES`) directly from its environment, without interference from different system shells (e.g., Bash vs. Dash vs. `cmd.exe`).
 
 > **Note**: When `--no-shell` is active, native shell operators such as `&&`, `|`, and `>` will not work, as no shell is present to interpret them.
 
