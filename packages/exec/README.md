@@ -127,14 +127,15 @@ This option can be useful when piping results to other processes, such as editor
 By default, `lerna exec` runs the given command within a system shell (e.g., `/bin/sh` on Unix or `cmd.exe` on Windows). Pass `--no-shell` to disable this behavior and spawn the process directly.
 
 ```sh
-# Execute cross-env-shell without the overhead of an extra system shell
-$ lerna exec --no-shell -- cross-env-shell 'echo hello from $LERNA_PACKAGE_NAME'
+# Execute a Node script without the overhead of an extra system shell
+# (the script can read `process.env.LERNA_PACKAGE_NAME`)
+$ lerna exec --no-shell -- node ./scripts/hello.mjs
 ```
 
 This option is particularly useful for:
 
 - **Silencing `DEP0190` Warnings**: Modern Node.js versions (v20+) emit the [`DEP0190` DeprecationWarning](https://nodejs.org/api/deprecations.html#dep0190-passing-args-to-nodechild-process-execfilespawn-with-shell-option) when passing raw strings containing environment variables to a shell. Disabling the shell wrapper resolves this warning.
-- **Cross-Platform Reliability**: When using shell-agnostic tools like `cross-env-shell`, bypassing the system shell prevents inconsistent variable expansion or escaping issues between different environments (e.g., Bash vs. Dash on Linux).
+- **Cross-Platform Reliability**: Bypassing the system shell lets the spawned program read variables directly from its environment, preventing inconsistent variable expansion or escaping issues between different shells (e.g., Bash vs. Dash on Linux, or `cmd.exe` on Windows).
 
 > **Note**: When `--no-shell` is active, native shell operators such as `&&`, `|`, and `>` will not work, as no shell is present to interpret them.
 

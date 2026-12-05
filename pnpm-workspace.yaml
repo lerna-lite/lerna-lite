@@ -37,6 +37,9 @@ catalogs:
     yargs: ^18.2.0
     zeptomatch: ^2.1.0
 
+# run npm scripts with a cross-platform, bash-like shell (works the same on Windows, Linux & macOS)
+shellEmulator: true
+
 # min age of 4 days in minutes (x * 24 * 60)
 minimumReleaseAge: 5760
 
@@ -48,7 +51,6 @@ minimumReleaseAgeExclude:
 overrides:
   brace-expansion: ^5.1.2
   compression: ^1.8.2
-  cross-spawn: ^7.1.2
   fast-uri: ^4.2.4
   glob: ^14.0.7
   handlebars: ^4.7.10
