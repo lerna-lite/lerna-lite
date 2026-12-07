@@ -40,6 +40,31 @@ describe('conf', () => {
     });
   });
 
+  describe('snapshot', () => {
+    it('should expose a maxsockets override from the npm environment as maxSockets', () => {
+      const conf = new Conf({ maxsockets: 50 });
+      conf.add({}, 'cli');
+
+      conf.addEnv({ npm_config_maxsockets: '12' });
+
+      expect(conf.snapshot).toMatchObject({ maxsockets: 12, maxSockets: 12 });
+    });
+
+    it('should keep an explicit maxSockets value', () => {
+      const conf = new Conf({ maxsockets: 50 });
+
+      conf.add({ maxSockets: 8 }, 'cli');
+
+      expect(conf.snapshot.maxSockets).toBe(8);
+    });
+
+    it('should not add maxSockets when maxsockets is not configured', () => {
+      const conf = new Conf({});
+
+      expect(conf.snapshot).not.toHaveProperty('maxSockets');
+    });
+  });
+
   describe('loadPrefix()', () => {
     let cli: any;
 

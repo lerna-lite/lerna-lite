@@ -24,6 +24,19 @@ export class Conf extends ConfigChain {
     this.root = base;
   }
 
+  /**
+   * Merged configuration, which also exposes npm's `maxsockets` setting as `maxSockets`:
+   * npm-registry-fetch (used by pacote and libnpmpublish) only reads the camelCase option
+   * and otherwise falls back to its own lower default. An explicit `maxSockets` value is kept.
+   */
+  get snapshot(): Record<string, any> {
+    const snapshot = super.snapshot;
+    if (snapshot.maxsockets !== undefined) {
+      snapshot.maxSockets ??= snapshot.maxsockets;
+    }
+    return snapshot;
+  }
+
   // https://github.com/npm/npm/blob/latest/lib/config/core.js#L332-L342
   add(data: any, marker: any) {
     for (const x of Object.keys(data)) {
