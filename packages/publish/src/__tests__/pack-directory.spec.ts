@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 
 import { Package } from '@lerna-lite/core';
 import { log } from '@lerna-lite/npmlog';
+import Arborist from '@npmcli/arborist';
 import packlist from 'npm-packlist';
 import { list } from 'tar';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,7 @@ vi.mock('npm-packlist', async (importOriginal) => {
 });
 
 const tempDirs: string[] = [];
+const arboristOptions = { ignoreMissing: true };
 
 afterEach(async () => {
   vi.clearAllMocks();
@@ -43,48 +45,59 @@ async function writeHiddenLockfile(location: string) {
   await writeFile(join(location, 'node_modules/.package-lock.json'), JSON.stringify(lockfile));
 }
 
+/** Pack the package and list its tarball entries in archive order. */
 async function packAndListTarball(pkg: Package) {
-  const packed = await packDirectory(pkg, pkg.location, { log }, { ignoreMissing: true });
+  const packed = await packDirectory(pkg, pkg.location, { log }, arboristOptions);
   tempDirs.push(dirname(packed.tarFilePath));
   const entries: string[] = [];
   await list({ file: packed.tarFilePath, onReadEntry: (entry) => entries.push(entry.path) });
 
-  return entries.sort();
+  return entries;
+}
+
+/** List the entries packed from the full dependency tree, as when every installed dependency is loaded. */
+async function listFullTreeEntries(pkg: Package) {
+  const { default: actualPacklist } = await vi.importActual<{ default: typeof packlist }>('npm-packlist');
+  const fullTree = await new Arborist({ path: pkg.location }).loadActual({ ...arboristOptions });
+  const files = await actualPacklist(fullTree);
+
+  return files.map((file) => `package/${file}`);
 }
 
 describe('packDirectory', () => {
   it('does not load installed dependencies when the package does not bundle any', async () => {
     const pkg = await createPackage();
+    const fullTreeEntries = await listFullTreeEntries(pkg);
 
     const entries = await packAndListTarball(pkg);
 
     const [[tree]] = vi.mocked(packlist).mock.calls;
     expect(tree.inventory.size).toBe(1);
-    expect(entries).toEqual(['package/index.js', 'package/package.json']);
+    expect(entries).toEqual(fullTreeEntries);
   });
 
   it('does not load installed dependencies from a current hidden lockfile when the package does not bundle any', async () => {
     const pkg = await createPackage();
     await writeHiddenLockfile(pkg.location);
+    const fullTreeEntries = await listFullTreeEntries(pkg);
 
     const entries = await packAndListTarball(pkg);
 
     const [[tree]] = vi.mocked(packlist).mock.calls;
     expect(tree.inventory.size).toBe(1);
-    expect(entries).toEqual(['package/index.js', 'package/package.json']);
+    expect(entries).toEqual(fullTreeEntries);
   });
 
   it.each([{ bundleDependencies: ['dep'] }, { bundledDependencies: ['dep'] }, { bundleDependencies: true }])(
-    'packs bundled dependencies declared with %j',
+    'packs bundled dependencies declared with %j in the same order as the full dependency tree',
     async (bundleField) => {
       const pkg = await createPackage(bundleField);
+      const fullTreeEntries = await listFullTreeEntries(pkg);
 
-      expect(await packAndListTarball(pkg)).toEqual([
-        'package/index.js',
-        'package/node_modules/dep/index.js',
-        'package/node_modules/dep/package.json',
-        'package/package.json',
-      ]);
+      const entries = await packAndListTarball(pkg);
+
+      expect(entries).toEqual(fullTreeEntries);
+      expect(entries).toContain('package/node_modules/dep/index.js');
     }
   );
 });
