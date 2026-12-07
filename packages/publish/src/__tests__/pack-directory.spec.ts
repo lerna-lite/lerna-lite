@@ -37,6 +37,12 @@ async function createPackage(manifest: Record<string, unknown> = {}) {
   return Package.lazy(location);
 }
 
+/** Write a current npm hidden lockfile, which Arborist loads instead of walking node_modules. */
+async function writeHiddenLockfile(location: string) {
+  const lockfile = { name: 'pkg', version: '1.0.0', lockfileVersion: 3, requires: true, packages: { 'node_modules/dep': { version: '1.0.0' } } };
+  await writeFile(join(location, 'node_modules/.package-lock.json'), JSON.stringify(lockfile));
+}
+
 async function packAndListTarball(pkg: Package) {
   const packed = await packDirectory(pkg, pkg.location, { log }, { ignoreMissing: true });
   tempDirs.push(dirname(packed.tarFilePath));
@@ -49,6 +55,17 @@ async function packAndListTarball(pkg: Package) {
 describe('packDirectory', () => {
   it('does not load installed dependencies when the package does not bundle any', async () => {
     const pkg = await createPackage();
+
+    const entries = await packAndListTarball(pkg);
+
+    const [[tree]] = vi.mocked(packlist).mock.calls;
+    expect(tree.inventory.size).toBe(1);
+    expect(entries).toEqual(['package/index.js', 'package/package.json']);
+  });
+
+  it('does not load installed dependencies from a current hidden lockfile when the package does not bundle any', async () => {
+    const pkg = await createPackage();
+    await writeHiddenLockfile(pkg.location);
 
     const entries = await packAndListTarball(pkg);
 

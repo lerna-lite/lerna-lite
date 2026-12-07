@@ -83,7 +83,8 @@ export async function packDirectory(
  * only loaded when the package bundles some, since loading them is slow in large workspaces.
  */
 async function loadPackTree(path: string, arboristOptions?: ArboristLoadOption) {
-  const rootTree = await new Arborist({ path }).loadActual({ filter: () => false, ...arboristOptions });
+  // `forceActual` skips npm's hidden lockfile, which Arborist would load as a full tree without applying the filter
+  const rootTree = await new Arborist({ path }).loadActual({ filter: () => false, ...arboristOptions, forceActual: true });
   if (!rootTree.package.bundleDependencies?.length) {
     return rootTree;
   }
