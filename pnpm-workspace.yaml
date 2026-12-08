@@ -46,13 +46,11 @@ minimumReleaseAge: 5760
 # exclude Lerna-Lite itself in order to run E2E tests without failures
 minimumReleaseAgeExclude:
   - '@lerna-lite/*'
-  - tar@8.1.2
 
 overrides:
   brace-expansion: ^5.1.2
   compression: ^1.8.2
   fast-uri: ^4.2.4
-  glob: ^14.0.7
   handlebars: ^4.7.10
   http-cache-semantics: ^4.3.0
   ip-address: ^10.7.7
