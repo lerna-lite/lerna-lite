@@ -24,6 +24,7 @@ import { PublishCommand } from '../index.js';
 import type { npmPublish as npmPublishMock } from '../lib/__mocks__/npm-publish.js';
 import { getNpmUsername } from '../lib/get-npm-username.js';
 import { getTwoFactorAuthRequired } from '../lib/get-two-factor-auth-required.js';
+import { getUnpublishedPackages } from '../lib/get-unpublished-packages.js';
 import { gitCheckout } from '../lib/git-checkout.js';
 import * as npmDistTag from '../lib/npm-dist-tag.js';
 import { npmPublish } from '../lib/npm-publish.js';
@@ -112,6 +113,9 @@ const createArgv = (cwd: string, ...args: any[]) => {
 };
 
 (gitCheckout as Mock).mockImplementation(() => Promise.resolve());
+
+// captured before each test replaces it, so a test can load a controlled npm environment
+const realAddEnv = Conf.prototype.addEnv;
 
 describe('PublishCommand', () => {
   beforeEach(() => {
@@ -694,6 +698,34 @@ describe('PublishCommand', () => {
 
       const logMessages = loggingOutput('notice');
       expect(logMessages).toContain('Skipping all user and access validation due to third-party registry');
+    });
+  });
+
+  describe('npm maxsockets', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it.each([
+      { source: 'default', env: {}, maxSockets: 50 },
+      { source: 'npm environment', env: { npm_config_maxsockets: '12' }, maxSockets: 12 },
+    ])('passes the $source maxsockets to registry requests as maxSockets', async ({ env, maxSockets }) => {
+      vi.mocked(Conf.prototype.addEnv).mockImplementation(function (this: Conf) {
+        return realAddEnv.call(this, env);
+      });
+      const testDir = await initFixture('normal');
+      (getUnpublishedPackages as Mock).mockImplementationOnce((packageGraph) => Array.from(packageGraph.values()));
+
+      await lernaPublish(testDir)('from-package', '--verify-access', '--temp-tag');
+
+      const fetchOptions = expect.objectContaining({ maxSockets });
+      expect(getUnpublishedPackages).toHaveBeenCalledWith(expect.anything(), fetchOptions);
+      expect(getNpmUsername).toHaveBeenCalledWith(fetchOptions);
+      expect(verifyNpmPackageAccess).toHaveBeenCalledWith(expect.any(Array), 'lerna-test', fetchOptions);
+      expect(getTwoFactorAuthRequired).toHaveBeenCalledWith(fetchOptions);
+      expect(npmPublish).toHaveBeenCalledWith(expect.anything(), expect.any(String), fetchOptions, expect.anything(), expect.anything());
+      expect(npmDistTag.add).toHaveBeenCalledWith(expect.any(String), expect.any(String), fetchOptions, expect.anything());
+      expect(npmDistTag.remove).toHaveBeenCalledWith(expect.any(String), 'lerna-temp', fetchOptions, expect.anything(), expect.any(String));
     });
   });
 

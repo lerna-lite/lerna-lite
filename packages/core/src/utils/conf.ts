@@ -2,6 +2,8 @@ import assert from 'node:assert';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 
+import { log } from '@lerna-lite/npmlog';
+
 import { ConfigChain } from './config-chain.js';
 import { envReplace } from './env-replace.js';
 import { findPrefix } from './find-prefix.js';
@@ -12,6 +14,7 @@ export class Conf extends ConfigChain {
   globalPrefix = '';
   localPrefix = '';
   root: any;
+  readonly #warnedInvalidMaxSockets = new Set<unknown>();
 
   // Declare methods/properties from ConfigChain to avoid type errors
   declare push: (config: Record<string, any>) => void;
@@ -22,6 +25,29 @@ export class Conf extends ConfigChain {
   constructor(base: any) {
     super(base);
     this.root = base;
+  }
+
+  /**
+   * Merged configuration, which also exposes npm's `maxsockets` setting as `maxSockets`:
+   * npm-registry-fetch (used by pacote and libnpmpublish) only reads the camelCase option
+   * and otherwise falls back to its own lower default. An explicit `maxSockets` value is kept.
+   * A `maxsockets` value that isn't a positive integer is not exposed and is reported once,
+   * because values such as `-1` would stall every registry request.
+   */
+  get snapshot(): Record<string, any> {
+    const snapshot = super.snapshot;
+    const { maxsockets } = snapshot;
+    if (maxsockets === undefined || snapshot.maxSockets !== undefined) {
+      return snapshot;
+    }
+
+    if (Number.isInteger(maxsockets) && maxsockets >= 1) {
+      snapshot.maxSockets = maxsockets;
+    } else if (!this.#warnedInvalidMaxSockets.has(maxsockets)) {
+      this.#warnedInvalidMaxSockets.add(maxsockets);
+      log.warn('npm-conf', `Ignoring invalid maxsockets value "${maxsockets}", expected a positive integer.`);
+    }
+    return snapshot;
   }
 
   // https://github.com/npm/npm/blob/latest/lib/config/core.js#L332-L342

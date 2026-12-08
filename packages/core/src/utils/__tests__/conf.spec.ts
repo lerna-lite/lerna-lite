@@ -2,7 +2,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { log } from '@lerna-lite/npmlog';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Conf } from '../conf.js';
 import * as defaults from '../defaults.js';
@@ -37,6 +38,44 @@ describe('conf', () => {
       expect(conf.get('registry')).toBe('https://registry.npmjs.org/');
       expect(conf.get('cache')).toBeUndefined();
       expect(conf.get('loglevel')).toBeUndefined();
+    });
+  });
+
+  describe('snapshot', () => {
+    it('should expose a maxsockets override from the npm environment as maxSockets', () => {
+      const conf = new Conf({ maxsockets: 50 });
+      conf.add({}, 'cli');
+
+      conf.addEnv({ npm_config_maxsockets: '12' });
+
+      expect(conf.snapshot).toMatchObject({ maxsockets: 12, maxSockets: 12 });
+    });
+
+    it('should keep an explicit maxSockets value', () => {
+      const conf = new Conf({ maxsockets: 50 });
+
+      conf.add({ maxSockets: 8 }, 'cli');
+
+      expect(conf.snapshot.maxSockets).toBe(8);
+    });
+
+    it('should not add maxSockets when maxsockets is not configured', () => {
+      const conf = new Conf({});
+
+      expect(conf.snapshot).not.toHaveProperty('maxSockets');
+    });
+
+    it.each(['typo', '-1', '0', '1.5'])('should not expose the invalid maxsockets value "%s" and warn about it once', (value) => {
+      const warnSpy = vi.spyOn(log, 'warn');
+      const conf = new Conf({ maxsockets: 50 });
+      conf.add({}, 'cli');
+
+      conf.addEnv({ npm_config_maxsockets: value });
+
+      expect(conf.snapshot).not.toHaveProperty('maxSockets');
+      expect(conf.snapshot).not.toHaveProperty('maxSockets');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith('npm-conf', `Ignoring invalid maxsockets value "${value}", expected a positive integer.`);
     });
   });
 

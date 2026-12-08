@@ -52,6 +52,8 @@ Check out [Per-Package Configuration](#per-package-configuration) for more detai
 
 - Lerna _always_ uses `npm` to publish packages. If you use a package manager other than `npm`, you will need to still add the appropriate publishing configuration to `.npmrc`, even if `npmClient` is set to something other than `npm` in `lerna.json`.
 
+- Registry requests (lookups, access checks, publishing and dist-tag updates) use npm's `maxsockets` setting to limit concurrent connections per registry host. Lerna-Lite sets it to `50` by default. To lower it, for example for a rate-limited registry, set `maxsockets` in `.npmrc` (for example, `maxsockets=12`) or use `NPM_CONFIG_MAXSOCKETS`. A value that isn't a positive integer is ignored with a warning.
+
 ## Positionals
 
 ### semver `--bump from-git`

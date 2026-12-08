@@ -52,6 +52,10 @@ describe('@lerna/npm-conf', () => {
     expect(npmConf({ 'fetch-timeout': '60000' }).get('fetch-timeout')).toBe(60000);
   });
 
+  it('exposes the maxsockets default as maxSockets for registry requests', () => {
+    expect(npmConf({}).snapshot).toMatchObject({ maxsockets: 50, maxSockets: 50 });
+  });
+
   it('does not overwrite default with undefined cli key', () => {
     const conf = npmConf({ registry: undefined });
 
