@@ -3,13 +3,20 @@ import { pMap } from '@lerna-lite/core';
 import { log } from '@lerna-lite/npmlog';
 import pacote from 'pacote';
 
+const MIN_LOOKUP_CONCURRENCY = 4;
+
 /**
  * Retrieve a list of graph nodes for packages that need to be published.
  * @param {import("@lerna/package-graph").PackageGraph} packageGraph
  * @param {import("./fetch-config").FetchConfig} opts
+ * @param {number} [concurrency] maximum number of concurrent registry lookups, never lower than 4
  * @returns {Promise<import("@lerna/package-graph").PackageGraphNode[]>}
  */
-export function getUnpublishedPackages(packageGraph: PackageGraph, opts: FetchConfig): Promise<PackageGraphNode> {
+export function getUnpublishedPackages(
+  packageGraph: PackageGraph,
+  opts: FetchConfig,
+  concurrency = MIN_LOOKUP_CONCURRENCY
+): Promise<PackageGraphNode> {
   log.silly('getUnpublishedPackages', '');
 
   let chain: Promise<any> = Promise.resolve();
@@ -34,7 +41,9 @@ export function getUnpublishedPackages(packageGraph: PackageGraph, opts: FetchCo
     );
   };
 
-  chain = chain.then(() => pMap(graphNodesToCheck, mapper, { concurrency: 4 }));
+  const lookupConcurrency = Math.max(MIN_LOOKUP_CONCURRENCY, Number(concurrency) || MIN_LOOKUP_CONCURRENCY);
+
+  chain = chain.then(() => pMap(graphNodesToCheck, mapper, { concurrency: lookupConcurrency }));
 
   return chain.then((results) => results.filter(Boolean));
 }

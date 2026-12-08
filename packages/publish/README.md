@@ -70,6 +70,7 @@ Similar to the `from-git` keyword except the list of packages to publish is dete
 and determining if any package version is not present in the registry. Any versions not present in the registry will
 be published.
 This is useful when a previous `lerna publish` failed to publish all packages to the registry.
+For registry lookups, `from-package` uses the command's concurrency setting, with an effective limit of at least 4. For example, `--concurrency 2` allows up to 4 lookups at once.
 
 ## Options
 
