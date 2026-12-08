@@ -2,7 +2,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { log } from '@lerna-lite/npmlog';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Conf } from '../conf.js';
 import * as defaults from '../defaults.js';
@@ -62,6 +63,19 @@ describe('conf', () => {
       const conf = new Conf({});
 
       expect(conf.snapshot).not.toHaveProperty('maxSockets');
+    });
+
+    it.each(['typo', '-1', '0', '1.5'])('should not expose the invalid maxsockets value "%s" and warn about it once', (value) => {
+      const warnSpy = vi.spyOn(log, 'warn');
+      const conf = new Conf({ maxsockets: 50 });
+      conf.add({}, 'cli');
+
+      conf.addEnv({ npm_config_maxsockets: value });
+
+      expect(conf.snapshot).not.toHaveProperty('maxSockets');
+      expect(conf.snapshot).not.toHaveProperty('maxSockets');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith('npm-conf', `Ignoring invalid maxsockets value "${value}", expected a positive integer.`);
     });
   });
 
