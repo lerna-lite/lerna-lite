@@ -716,10 +716,10 @@ describe('PublishCommand', () => {
       const testDir = await initFixture('normal');
       (getUnpublishedPackages as Mock).mockImplementationOnce((packageGraph) => Array.from(packageGraph.values()));
 
-      await lernaPublish(testDir)('from-package', '--verify-access', '--temp-tag');
+      await lernaPublish(testDir)('from-package', '--verify-access', '--temp-tag', '--concurrency', '6');
 
       const fetchOptions = expect.objectContaining({ maxSockets });
-      expect(getUnpublishedPackages).toHaveBeenCalledWith(expect.anything(), fetchOptions);
+      expect(getUnpublishedPackages).toHaveBeenCalledWith(expect.anything(), fetchOptions, 6);
       expect(getNpmUsername).toHaveBeenCalledWith(fetchOptions);
       expect(verifyNpmPackageAccess).toHaveBeenCalledWith(expect.any(Array), 'lerna-test', fetchOptions);
       expect(getTwoFactorAuthRequired).toHaveBeenCalledWith(fetchOptions);
