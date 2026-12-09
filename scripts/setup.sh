@@ -58,7 +58,7 @@ fi
 
 if ! command_exists pnpm; then
   print_status "task" "Installing PNPM via Corepack"
-  corepack prepare pnpm@11.11.0 --activate
+  corepack enable pnpm
   print_status "success" "PNPM installed via Corepack successfully"
 else
   print_status "success" "PNPM already installed"

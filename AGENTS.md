@@ -103,7 +103,7 @@ Always return PR titles and descriptions in separate fenced `markdown` code bloc
 
 - Node.js engines: `^22.17.0 || >=24.0.0`
 - CI currently runs on Node `22`, `24`, and `26` on Ubuntu
-- pnpm: `11.x` (`packageManager` is `pnpm@11.17.0`)
+- pnpm: version defined by the `packageManager` field in `package.json`
 - TypeScript: project references with `tsc --build`
 - Vitest: unit and e2e testing
 - OXC tools: `oxlint` and `oxfmt`
