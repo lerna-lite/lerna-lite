@@ -126,24 +126,18 @@ export class GetChangelogConfig {
     const { parsed, presetPackageName } = this.parsePreset(presetName, rootPath);
     const cacheKey = `${presetPackageName}${presetConfig ? JSON.stringify(presetConfig) : ''}`;
 
-    const cachedConfig = GetChangelogConfig.cfgCache.get(cacheKey);
+    const cachedConfig = GetChangelogConfig.cfgCache.get(cacheKey) ?? GetChangelogConfig.pendingCache.get(cacheKey);
     if (cachedConfig) {
       return cachedConfig;
     }
 
-    let pendingConfig = GetChangelogConfig.pendingCache.get(cacheKey);
-    if (!pendingConfig) {
-      pendingConfig = this.loadChangelogConfig(presetName, presetPackageName, presetConfig, parsed)
-        .then((config) => {
-          GetChangelogConfig.cfgCache.set(cacheKey, config);
-          return config;
-        })
-        .finally(() => {
-          GetChangelogConfig.pendingCache.delete(cacheKey);
-        });
-      GetChangelogConfig.pendingCache.set(cacheKey, pendingConfig);
-    }
-
+    const pendingConfig = this.loadChangelogConfig(presetName, presetPackageName, presetConfig, parsed)
+      .then((config) => {
+        GetChangelogConfig.cfgCache.set(cacheKey, config);
+        return config;
+      })
+      .finally(() => GetChangelogConfig.pendingCache.delete(cacheKey));
+    GetChangelogConfig.pendingCache.set(cacheKey, pendingConfig);
     return pendingConfig;
   }
 

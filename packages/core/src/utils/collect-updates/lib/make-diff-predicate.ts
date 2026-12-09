@@ -71,25 +71,15 @@ export function makeDiffPredicate(
 ) {
   // Yargs represents --no-ignore-changes as [false] for array options.
   ignorePatterns = ignorePatterns ? ignorePatterns.filter((pattern) => typeof pattern === 'string') : [];
-  const ignoreFilters = new Set(
-    ignorePatterns.map((p) => (str) => {
-      if (p.includes('**/')) {
-        return !matchGlobstar(p, str);
-      }
-      return !zeptomatch(p, basename(str));
-    })
-  );
-
-  const isNotIgnored = (file: string) => {
-    for (const notIgnored of ignoreFilters) {
-      if (!notIgnored(file)) {
-        return false;
-      }
+  const ignoreFilters = ignorePatterns.map((p) => (str: string) => {
+    if (p.includes('**/')) {
+      return !matchGlobstar(p, str);
     }
-    return true;
-  };
+    return !zeptomatch(p, basename(str));
+  });
+  const isNotIgnored = (file: string) => ignoreFilters.every((notIgnored) => notIgnored(file));
 
-  if (ignoreFilters.size) {
+  if (ignoreFilters.length) {
     log.info('ignoring diff in paths matching', ignorePatterns.join(' '));
   }
 
@@ -99,8 +89,8 @@ export function makeDiffPredicate(
     if (repositoryDiff === undefined) {
       try {
         repositoryDiff = diffRepositorySince(committish, execOpts);
-      } catch (err) {
-        if (!isMaxBufferError(err)) {
+      } catch (err: any) {
+        if (err?.code !== 'ENOBUFS') {
           throw err;
         }
         log.verbose('diff', 'repository-wide diff exceeded maxBuffer; falling back to per-package diff');
@@ -108,16 +98,17 @@ export function makeDiffPredicate(
       }
     }
 
-    let changedFiles: string[];
+    const formattedLocation = slash(relative(execOpts.cwd, node.location));
+    log.silly('checking diff', formattedLocation);
+
+    let changedFiles: string[] | undefined;
     if (repositoryDiff) {
-      const changes = diffSinceIn(repositoryDiff, node.location, execOpts, diffOpts);
-      changedFiles = changes.map(({ path }) => path);
-      if (ignoreFilters.size && mayBeRenamedAway(changes, isNotIgnored)) {
-        changedFiles = diffPackageSince(committish, node.location, execOpts, diffOpts);
+      const changes = diffSinceIn(repositoryDiff, formattedLocation, diffOpts);
+      if (!ignoreFilters.length || !mayBeRenamedAway(changes, isNotIgnored)) {
+        changedFiles = changes.map(({ path }) => path);
       }
-    } else {
-      changedFiles = diffPackageSince(committish, node.location, execOpts, diffOpts);
     }
+    changedFiles ??= diffPackageSince(committish, formattedLocation, execOpts, diffOpts);
     let hasDiff = changedFiles.length > 0;
 
     if (!hasDiff) {
@@ -125,7 +116,7 @@ export function makeDiffPredicate(
     } else {
       log.silly('found diff in', changedFiles.join('\n'));
 
-      if (ignoreFilters.size) {
+      if (ignoreFilters.length) {
         changedFiles = changedFiles.filter(isNotIgnored);
       }
 
@@ -177,10 +168,6 @@ interface RepositoryDiff {
   changes: FileChange[];
 }
 
-function isMaxBufferError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOBUFS';
-}
-
 /** file paths must stay relative to the repository root to be matched with package locations */
 function gitDiffArgs(committish: string, formatArgs: string[]): string[] {
   return ['-c', 'diff.relative=false', 'diff', ...formatArgs, '-z', committish, '--'];
@@ -204,10 +191,6 @@ function mayBeRenamedAway(changes: FileChange[], isNotIgnored: (file: string) =>
     }
   }
   return hasRemainingDeletion && hasAddition;
-}
-
-function isLiteralPathspecsEnv(): boolean {
-  return /^(1|true|yes|on)$/i.test(process.env.GIT_LITERAL_PATHSPECS ?? '');
 }
 
 function findSubpackageDirs(formattedLocation: string): string[] {
@@ -240,18 +223,15 @@ function diffRepositorySince(committish: string, execOpts: ExecOpts): Repository
  */
 function diffPackageSince(
   committish: string,
-  location: string,
+  formattedLocation: string,
   execOpts: ExecOpts,
   diffOpts: { independentSubpackages?: boolean }
 ): string[] {
-  const formattedLocation = slash(relative(execOpts.cwd, location));
-  log.silly('checking diff', formattedLocation);
-
   const args = gitDiffArgs(committish, ['--name-only']);
 
   if (formattedLocation) {
     // git already treats every pathspec literally and stops parsing `:(...)` magic with GIT_LITERAL_PATHSPECS
-    const literal = isLiteralPathspecsEnv() ? '' : ':(literal)';
+    const literal = /^(1|true|yes|on)$/i.test(process.env.GIT_LITERAL_PATHSPECS ?? '') ? '' : ':(literal)';
     const subpackageExclusions =
       diffOpts?.independentSubpackages && literal
         ? findSubpackageDirs(formattedLocation).map((dir) => `:(exclude,literal)${posix.join(formattedLocation, dir)}`)
@@ -261,27 +241,21 @@ function diffPackageSince(
     args.push('.');
   }
 
-  const diff = execSync('git', args, execOpts);
-  return diff.split('\0').filter(Boolean);
+  return execSync('git', args, execOpts).split('\0').filter(Boolean);
 }
 
 /**
  * Returns the changes located in a package, like `git diff --no-renames <committish> -- <location>` would.
  * @param {RepositoryDiff} repositoryDiff
- * @param {string} location
- * @param {ExecOpts} execOpts
+ * @param {string} formattedLocation - package location relative to the project root
  * @param {object} diffOpts - options for diff
  * @param {boolean} diffOpts.independentSubpackages - whether to exclude the changes of nested packages
  */
 function diffSinceIn(
   repositoryDiff: RepositoryDiff,
-  location: string,
-  execOpts: ExecOpts,
+  formattedLocation: string,
   diffOpts: { independentSubpackages?: boolean }
 ): FileChange[] {
-  const formattedLocation = slash(relative(execOpts.cwd, location));
-  log.silly('checking diff', formattedLocation);
-
   const packagePath = posix.join(repositoryDiff.rootPrefix, formattedLocation || '.').replace(/\/$/, '');
 
   // optionally exclude sub-packages
@@ -290,9 +264,10 @@ function diffSinceIn(
       ? findSubpackageDirs(formattedLocation).map((dir) => posix.join(packagePath, dir))
       : [];
 
-  const includes = (file: string) =>
-    isInDirectory(file, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(file, subpackagePath));
-  return repositoryDiff.changes.filter(({ path }) => includes(path));
+  return repositoryDiff.changes.filter(
+    ({ path }) =>
+      isInDirectory(path, packagePath) && !subpackagePaths.some((subpackagePath) => isInDirectory(path, subpackagePath))
+  );
 }
 
 /** Matches a path like a git pathspec of a directory, "." being the repository root */
