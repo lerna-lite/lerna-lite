@@ -59,7 +59,7 @@ When working on a specific Lerna command, prefer the debugger configurations in 
 - CLI definitions live in `packages/cli/src/cli-commands/`.
 - Command descriptions are maintained in `packages/cli/schemas/lerna-schema.json`.
 - Most commands support `--dry-run` or `dryRun`.
-- The workspace packages currently include `changed`, `cli`, `core`, `diff`, `exec`, `init`, `list`, `listable`, `npmlog`, `profiler`, `publish`, `run`, `version`, and `watch`.
+- Each workspace package lives in its own folder under `packages/`.
 
 When creating or modifying Lerna commands:
 
@@ -75,8 +75,7 @@ When creating or modifying Lerna commands:
 - Reuse fixtures when possible instead of creating ad hoc test setups.
 - Prefer targeted Vitest runs while iterating, then broaden verification before finalizing. Always run **specific test files** with filters rather than the entire suite:
   - Single file: `rtk vitest run packages/core/src/__tests__/foo.spec.ts`
-  - With a test-name filter: `rtk vitest run packages/watch/__tests__/watch-command.spec.ts -t "no-bail"`
-  - Add `-- --run` to run in CI mode (no watch)
+  - With a test-name filter: `rtk vitest run packages/watch/src/__tests__/watch-command.spec.ts -t "no-bail"`
 - Use `pnpm exec vitest run --config ./e2e/vitest.config.ts <path>` for focused e2e runs when needed.
 
 ## Build and Release
@@ -95,14 +94,14 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit mess
 - When multiple commands are affected, omit the scope if that reads more naturally.
 - For test-only changes, prefer `test` or `chore` instead of `fix` or `feat`.
 
-When drafting a pull request, follow `.github/PULL_REQUEST_TEMPLATE.md`, including its conventional-commit title requirement and applicable sections and checklist items.
+When drafting a pull request, follow `.github/PULL_REQUEST_TEMPLATE.md`, including its applicable sections and checklist items. PR titles must follow Conventional Commits (enforced by `.github/workflows/lint-pr-title.yml`).
 
 Always return PR titles and descriptions in separate fenced `markdown` code blocks so they can be copied directly into GitHub. Keep labels and explanatory text outside the code blocks.
 
 ## Tooling
 
-- Node.js engines: `^22.17.0 || >=24.0.0`
-- CI currently runs on Node `22`, `24`, and `26` on Ubuntu
+- Node.js: version range defined by the `engines.node` field in `package.json`
+- CI runs on the 3 most recent supported Node.js versions on Ubuntu (see the `node` matrix in `.github/workflows/main.yml`)
 - pnpm: version defined by the `packageManager` field in `package.json`
 - TypeScript: project references with `tsc --build`
 - Vitest: unit and e2e testing
