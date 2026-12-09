@@ -96,13 +96,10 @@ jobs:
       - name: Run pnpm install dependencies
         run: pnpm install
 
-      - name: Cache TypeScript and Vitest
+      - name: Cache Vitest
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: |
-            packages/*/lib
-            packages/*/tsconfig.tsbuildinfo
-            node_modules/.vitest
+          path: node_modules/.vitest-cache
           key: vitest-${{ matrix.platform }}-${{ matrix.node }}-${{ github.run_id }}
           restore-keys: vitest-${{ matrix.platform }}-${{ matrix.node }}-
 
@@ -175,15 +172,6 @@ jobs:
 
       - name: Run pnpm install dependencies
         run: pnpm install
-
-      - name: Cache TypeScript build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: |
-            packages/*/lib
-            packages/*/tsconfig.tsbuildinfo
-          key: e2e-build-${{ matrix.platform }}-${{ matrix.node }}-${{ github.run_id }}
-          restore-keys: e2e-build-${{ matrix.platform }}-${{ matrix.node }}-
 
       - name: Run full TypeScript build
         run: pnpm build:full
