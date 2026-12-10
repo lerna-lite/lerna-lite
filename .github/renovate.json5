@@ -61,6 +61,11 @@
       packageNames: ['verdaccio'],
       allowedVersions: '< 7.0.0',
     },
+    // postponed to next major since it requires NodeJS 22.22.x
+    {
+      packageNames: ['@inquirer/expand', '@inquirer/input', '@inquirer/select'],
+      allowedVersions: '< 6.0.0',
+    }
   ],
   ignoreDeps: ['node', 'pnpm'],
   ignorePaths: ['helpers', '**/__fixtures__/**', '**/__mocks__/**', '**/fixtures/**', '**/mocks/**'],
