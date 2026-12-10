@@ -65,7 +65,7 @@
     {
       packageNames: ['@inquirer/expand', '@inquirer/input', '@inquirer/select'],
       allowedVersions: '< 6.0.0',
-    }
+    },
   ],
   ignoreDeps: ['node', 'pnpm'],
   ignorePaths: ['helpers', '**/__fixtures__/**', '**/__mocks__/**', '**/fixtures/**', '**/mocks/**'],
