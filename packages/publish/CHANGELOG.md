@@ -4,6 +4,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.2](https://github.com/lerna-lite/lerna-lite/compare/v5.9.1...v5.9.2) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1484](https://github.com/lerna-lite/lerna-lite/issues/1484)) ([3d95d4d](https://github.com/lerna-lite/lerna-lite/commit/3d95d4d2e3c4704fdc51ea7c049e7d648f5d8358)) - by @renovate[bot]
+* **publish:** honor npm maxsockets for registry requests ([#1475](https://github.com/lerna-lite/lerna-lite/issues/1475)) ([5aba4ac](https://github.com/lerna-lite/lerna-lite/commit/5aba4ac440ea5231609f50d427878e1580344318)) - by @ghoullier
+
+### Performance Improvements
+
+* **publish:** look up unpublished packages with the command concurrency ([#1468](https://github.com/lerna-lite/lerna-lite/issues/1468)) ([27080ac](https://github.com/lerna-lite/lerna-lite/commit/27080ac340d0a8424b4d9468ea3965dd884dc9f5)) - by @ghoullier
+* **publish:** only load installed dependencies to pack bundled dependencies ([#1469](https://github.com/lerna-lite/lerna-lite/issues/1469)) ([ff5143d](https://github.com/lerna-lite/lerna-lite/commit/ff5143d3bca8e7c0027c7e8c0ef5cb0e205f56ee)) - by @ghoullier
+
 ## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
 
 ### Bug Fixes

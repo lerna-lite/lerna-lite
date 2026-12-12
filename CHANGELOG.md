@@ -4,6 +4,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.2](https://github.com/lerna-lite/lerna-lite/compare/v5.9.1...v5.9.2) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1484](https://github.com/lerna-lite/lerna-lite/issues/1484)) ([3d95d4d](https://github.com/lerna-lite/lerna-lite/commit/3d95d4d2e3c4704fdc51ea7c049e7d648f5d8358)) - by @renovate[bot]
+* **deps:** update conventional-changelog packages ([#1483](https://github.com/lerna-lite/lerna-lite/issues/1483)) ([7cf431c](https://github.com/lerna-lite/lerna-lite/commit/7cf431ca4cd3dae390c0e1d9708cb08399b646bf)) - by @renovate[bot]
+* **deps:** update dependency git-url-parse to v17 ([#1482](https://github.com/lerna-lite/lerna-lite/issues/1482)) ([99cb966](https://github.com/lerna-lite/lerna-lite/commit/99cb966613189bdc1e911797962011f11945ada9)) - by @renovate[bot]
+* **deps:** update inquirer packages ([#1481](https://github.com/lerna-lite/lerna-lite/issues/1481)) ([6d2253b](https://github.com/lerna-lite/lerna-lite/commit/6d2253b6d0801283e97838cb1bbfa28d8d83f106)) - by @renovate[bot]
+* **publish:** honor npm maxsockets for registry requests ([#1475](https://github.com/lerna-lite/lerna-lite/issues/1475)) ([5aba4ac](https://github.com/lerna-lite/lerna-lite/commit/5aba4ac440ea5231609f50d427878e1580344318)) - by @ghoullier
+
+### Performance Improvements
+
+* **publish:** look up unpublished packages with the command concurrency ([#1468](https://github.com/lerna-lite/lerna-lite/issues/1468)) ([27080ac](https://github.com/lerna-lite/lerna-lite/commit/27080ac340d0a8424b4d9468ea3965dd884dc9f5)) - by @ghoullier
+* **publish:** only load installed dependencies to pack bundled dependencies ([#1469](https://github.com/lerna-lite/lerna-lite/issues/1469)) ([ff5143d](https://github.com/lerna-lite/lerna-lite/commit/ff5143d3bca8e7c0027c7e8c0ef5cb0e205f56ee)) - by @ghoullier
+
 ## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
 
 ### Bug Fixes

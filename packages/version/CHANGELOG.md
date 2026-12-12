@@ -4,6 +4,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.2](https://github.com/lerna-lite/lerna-lite/compare/v5.9.1...v5.9.2) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** update conventional-changelog packages ([#1483](https://github.com/lerna-lite/lerna-lite/issues/1483)) ([7cf431c](https://github.com/lerna-lite/lerna-lite/commit/7cf431ca4cd3dae390c0e1d9708cb08399b646bf)) - by @renovate[bot]
+* **deps:** update dependency git-url-parse to v17 ([#1482](https://github.com/lerna-lite/lerna-lite/issues/1482)) ([99cb966](https://github.com/lerna-lite/lerna-lite/commit/99cb966613189bdc1e911797962011f11945ada9)) - by @renovate[bot]
+
 ## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
 
 ### Bug Fixes

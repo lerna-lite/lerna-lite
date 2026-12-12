@@ -4,6 +4,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.9.2](https://github.com/lerna-lite/lerna-lite/compare/v5.9.1...v5.9.2) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** update inquirer packages ([#1481](https://github.com/lerna-lite/lerna-lite/issues/1481)) ([6d2253b](https://github.com/lerna-lite/lerna-lite/commit/6d2253b6d0801283e97838cb1bbfa28d8d83f106)) - by @renovate[bot]
+* **publish:** honor npm maxsockets for registry requests ([#1475](https://github.com/lerna-lite/lerna-lite/issues/1475)) ([5aba4ac](https://github.com/lerna-lite/lerna-lite/commit/5aba4ac440ea5231609f50d427878e1580344318)) - by @ghoullier
+
 ## [5.9.1](https://github.com/lerna-lite/lerna-lite/compare/v5.9.0...v5.9.1) (2026-12-04)
 
 ### Bug Fixes
