@@ -44,7 +44,7 @@
     "conventional-changelog-writer": "^9.3.0",
     "conventional-commits-parser": "^7.1.4",
     "conventional-recommended-bump": "^12.1.1",
-    "git-url-parse": "^16.1.0",
+    "git-url-parse": "^17.0.0",
     "handlebars": "^4.7.10",
     "npm-package-arg": "catalog:",
     "verkit": "catalog:",
