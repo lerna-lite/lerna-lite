@@ -28,6 +28,7 @@ export function collectUpdates(
     conventionalCommits,
     conventionalGraduate,
     excludeDependents,
+    bumpDependents,
     independentSubpackages,
     isIndependent,
     describeTag,
@@ -98,6 +99,7 @@ export function collectUpdates(
     return collectPackages(packages, {
       onInclude: (name) => log.verbose('updated', name),
       excludeDependents,
+      bumpDependents,
     });
   }
 
@@ -128,5 +130,6 @@ export function collectUpdates(
     isCandidate: (node, name) => isForced(node, name) || needsBump(node) || hasDiff(node),
     onInclude: (name) => log.verbose('updated', name),
     excludeDependents,
+    bumpDependents,
   });
 }

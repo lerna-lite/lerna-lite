@@ -1,3 +1,10 @@
+import type { BumpDependentsType } from '../../../models/interfaces.js';
+import type { PackageGraphNode } from '../../../package-graph/lib/package-graph-node.js';
+
+interface CollectDependentsOptions {
+  bumpDependents?: BumpDependentsType;
+}
+
 /**
  * @callback LocalDependentVisitor
  * @param {import("@lerna/package-graph").PackageGraphNode} dependentNode
@@ -8,10 +15,17 @@
 /**
  * Build a set of nodes that are dependents of the input set.
  * @param {Set<import("@lerna/package-graph").PackageGraphNode>} nodes
+ * @param {CollectDependentsOptions} [options]
  */
-export function collectDependents(nodes) {
+export function collectDependents(nodes, { bumpDependents = 'all' }: CollectDependentsOptions = {}) {
   /** @type {typeof nodes} */
   const collected = new Set();
+
+  // with `bumpDependents: 'dependencies'`, only follow dependency edges that are part of the
+  // published package contract (`dependencies`, `optionalDependencies` and `peerDependencies`),
+  // ignoring `devDependencies` since consumers never install them
+  const isFollowedDependentEdge = (dependentNode: PackageGraphNode, dependencyName: string) =>
+    bumpDependents !== 'dependencies' || dependentNode.localDependencies.get(dependencyName)?.depType !== 'devDependencies';
 
   nodes.forEach((currentNode) => {
     if (currentNode.localDependents.size === 0) {
@@ -43,7 +57,11 @@ export function collectDependents(nodes) {
     while (queue.length) {
       const node = queue.shift();
 
-      node.localDependents.forEach(visit);
+      node.localDependents.forEach((dependentNode: PackageGraphNode, dependentName: string, siblingDependents) => {
+        if (isFollowedDependentEdge(dependentNode, node.name)) {
+          visit(dependentNode, dependentName, siblingDependents);
+        }
+      });
     }
   });
 

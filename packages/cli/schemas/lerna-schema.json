@@ -604,6 +604,9 @@
             "buildMetadata": {
               "$ref": "#/$defs/commandOptions/version/buildMetadata"
             },
+            "bumpDependents": {
+              "$ref": "#/$defs/commandOptions/version/bumpDependents"
+            },
             "commentIssues": {
               "$ref": "#/$defs/commandOptions/version/commentIssues"
             },
@@ -1049,6 +1052,9 @@
     "amend": {
       "$ref": "#/$defs/commandOptions/version/amend"
     },
+    "bumpDependents": {
+      "$ref": "#/$defs/commandOptions/version/bumpDependents"
+    },
     "conventionalBumpPrerelease": {
       "$ref": "#/$defs/commandOptions/version/conventionalBumpPrerelease"
     },
@@ -1459,6 +1465,12 @@
           "describe": "Apply semver-compatible build metadata to the release",
           "requiresArg": true,
           "type": "string"
+        },
+        "bumpDependents": {
+          "type": "string",
+          "enum": ["all", "dependencies"],
+          "default": "all",
+          "description": "During `lerna version`, controls which dependency edges are followed when bumping the dependents of changed packages: 'all' (default) follows `dependencies`, `devDependencies`, `optionalDependencies` and `peerDependencies`, while 'dependencies' only follows the published `dependencies`, `optionalDependencies` and `peerDependencies` (ignoring `devDependencies`)."
         },
         "commentIssues": {
           "anyOf": [{ "type": "string" }, { "type": "boolean" }],

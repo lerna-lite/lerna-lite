@@ -217,6 +217,13 @@ export interface VersionCommandOption {
   /** optionally exclude sub-packages when versioning */
   independentSubpackages?: boolean;
 
+  /**
+   * Which dependency edges are followed when bumping the dependents of changed packages.
+   * - `all` (default): every local dependency edge (`dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`)
+   * - `dependencies`: only published dependency edges (`dependencies`, `optionalDependencies`, `peerDependencies`), ignoring `devDependencies`
+   */
+  bumpDependents?: 'all' | 'dependencies';
+
   /** Always include targeted packages in versioning operations, skipping default logic. */
   forcePublish?: boolean | string;
 

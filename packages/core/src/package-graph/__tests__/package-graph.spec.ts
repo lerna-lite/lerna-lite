@@ -79,6 +79,33 @@ describe('PackageGraph', () => {
       expect(graph.get('pkg-3')!.localDependencies.has('pkg-2')).toBe(true);
     });
 
+    it('tags every resolved dependency with the collection it was declared in', () => {
+      const pkgs = [
+        new Package({ name: 'pkg-1', version: '1.0.0' } as unknown as RawManifest, '/test/pkg-1'),
+        new Package(
+          {
+            name: 'pkg-2',
+            version: '1.0.0',
+            dependencies: { 'pkg-1': '^1.0.0' },
+            devDependencies: { 'pkg-1': '^1.0.0' },
+          } as unknown as RawManifest,
+          '/test/pkg-2'
+        ),
+        new Package({ name: 'pkg-3', version: '1.0.0', devDependencies: { 'pkg-1': '^1.0.0' } } as unknown as RawManifest, '/test/pkg-3'),
+        new Package({ name: 'pkg-4', version: '1.0.0', optionalDependencies: { 'pkg-1': '^1.0.0' } } as unknown as RawManifest, '/test/pkg-4'),
+        new Package({ name: 'pkg-5', version: '1.0.0', peerDependencies: { 'pkg-1': '^1.0.0' } } as unknown as RawManifest, '/test/pkg-5'),
+        new Package({ name: 'pkg-6', version: '1.0.0', dependencies: { 'pkg-1': '^1.0.0' } } as unknown as RawManifest, '/test/pkg-6'),
+      ];
+      const graph = new PackageGraph(pkgs);
+
+      // `dependencies` wins over `devDependencies` when a dependency is declared in both
+      expect(graph.get('pkg-2')!.localDependencies.get('pkg-1').depType).toBe('dependencies');
+      expect(graph.get('pkg-3')!.localDependencies.get('pkg-1').depType).toBe('devDependencies');
+      expect(graph.get('pkg-4')!.localDependencies.get('pkg-1').depType).toBe('optionalDependencies');
+      expect(graph.get('pkg-5')!.localDependencies.get('pkg-1').depType).toBe('peerDependencies');
+      expect(graph.get('pkg-6')!.localDependencies.get('pkg-1').depType).toBe('dependencies');
+    });
+
     it('localizes local siblings when build metadata is present but range is otherwise satisfied', () => {
       const pkgs = [
         new Package(

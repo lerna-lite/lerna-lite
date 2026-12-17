@@ -81,6 +81,7 @@ $ lerna version --scope my-component test
     - [`--allow-peer-dependencies-update`](#--allow-peer-dependencies-update)
     - [`--amend`](#--amend)
     - [`--build-metadata <buildMetadata>`](#--build-metadata)
+    - [`--bump-dependents <all|dependencies>`](#--bump-dependents-alldependencies)
     - [Comments on resolved issues/pull requests](#comments-on-resolved-issuespull-requests)
         - [`--comment-issue [msg]`](#--comment-issue-msg)
         - [`--comment-pull-request [msg]`](#--comment-pull-request-msg)
@@ -264,6 +265,23 @@ lerna version --build-metadata 001
 ```
 
 Build metadata must be [SemVer compatible](https://semver.org/#spec-item-10). When provided it will apply to all updated packages, irrespective of whether independent or fixed versioning is utilised. If prompted to choose package version bumps, you can request a custom version to alter or remove build metadata for specific packages.
+
+### `--bump-dependents <all|dependencies>`
+
+```sh
+# default: every transitive dependent is versioned, including packages that only devDepend on a changed package
+lerna version --bump-dependents all
+
+# only version dependents that consume the changed package through dependencies, optionalDependencies or peerDependencies
+lerna version --bump-dependents dependencies
+```
+
+Controls which local dependency edges are followed when `lerna version` bumps the dependents of the changed packages. It can also be configured in `lerna.json` with `command.version.bumpDependents`.
+
+- `all` (default): every local dependency edge is followed (`dependencies`, `devDependencies`, `optionalDependencies` and `peerDependencies`), which is the historical behavior of Lerna-Lite.
+- `dependencies`: only the published dependency edges are followed (`dependencies`, `optionalDependencies` and `peerDependencies`). A package that only lists the changed package in its `devDependencies` is not versioned.
+
+This is useful when a workspace package only uses another one to run its tests (a `workspace:*` devDependency, for example), as such a dependent would otherwise be released as a "Version bump only" patch without any consumer-facing change.
 
 ### Comments on resolved issues/pull requests
 

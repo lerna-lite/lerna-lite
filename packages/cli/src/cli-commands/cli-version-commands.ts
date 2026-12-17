@@ -306,6 +306,16 @@ export default {
         requiresArg: true,
         defaultDescription: 'default',
       },
+      'bump-dependents': {
+        describe:
+          "Which dependency edges are followed when bumping the dependents of changed packages: 'all' (default) follows every local dependency " +
+          "(dependencies, devDependencies, optionalDependencies, peerDependencies), 'dependencies' only follows the published dependencies " +
+          '(dependencies, optionalDependencies, peerDependencies) and ignores devDependencies.',
+        type: 'string',
+        choices: ['all', 'dependencies'],
+        requiresArg: true,
+        defaultDescription: 'all',
+      },
       y: {
         describe: 'Skip all confirmation prompts.',
         alias: 'yes',

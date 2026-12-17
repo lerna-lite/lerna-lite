@@ -76,8 +76,19 @@ _This can be particularly useful when used in CI, if you can obtain the target b
 ### `--exclude-dependents`
 
 Exclude all transitive dependents when running a command with `--since`, overriding the default "changed" algorithm.
+`lerna version`, `lerna publish` and `lerna changed` also honor it without `--since` (they always compare against the previous release).
 
-This flag has no effect without `--since`, and will throw an error in that case.
+### `--bump-dependents <all|dependencies>`
+
+Which dependency edges are followed when bumping the dependents of changed packages. Defaults to `all`.
+
+- `all`: every local dependency edge (`dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`).
+- `dependencies`: only published dependency edges (`dependencies`, `optionalDependencies`, `peerDependencies`), ignoring `devDependencies`.
+
+```sh
+# do not version a package only because it devDepends on a changed package
+$ lerna version --bump-dependents dependencies
+```
 
 ### `--include-dependents`
 
