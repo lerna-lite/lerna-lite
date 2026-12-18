@@ -1138,7 +1138,7 @@ describe('VersionCommand', () => {
     expect(patch).toMatchSnapshot();
   });
 
-  describe('--bump-dependents', () => {
+  describe('--exclude-dev-dependents', () => {
     const setupChange = async (testDir: string) => {
       await gitTag(testDir, 'package-1@1.0.0');
       await gitTag(testDir, 'package-2@1.0.0');
@@ -1164,13 +1164,13 @@ describe('VersionCommand', () => {
       });
     });
 
-    it('does not version a package that only devDepends on a changed package with --bump-dependents dependencies', async () => {
+    it('does not version a package that only devDepends on a changed package with --exclude-dev-dependents', async () => {
       const testDir = await initFixture('dev-dependency-dependents');
       await setupChange(testDir);
 
       (collectUpdates as Mock).mockImplementationOnce(collectUpdatesActual);
 
-      await new VersionCommand(createArgv(testDir, '--bump', 'major', '--yes', '--bump-dependents', 'dependencies'));
+      await new VersionCommand(createArgv(testDir, '--bump', 'major', '--yes', '--exclude-dev-dependents'));
 
       expect((writePackage as any).updatedVersions()).toEqual({
         'package-1': '2.0.0',
@@ -1180,13 +1180,13 @@ describe('VersionCommand', () => {
       });
     });
 
-    it('reads command.version.bumpDependents from lerna.json', async () => {
+    it('reads command.version.excludeDevDependents from lerna.json', async () => {
       const testDir = await initFixture('dev-dependency-dependents');
       await outputJson(join(testDir, 'lerna.json'), {
         version: 'independent',
         command: {
           version: {
-            bumpDependents: 'dependencies',
+            excludeDevDependents: true,
           },
         },
       });

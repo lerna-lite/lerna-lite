@@ -306,15 +306,11 @@ export default {
         requiresArg: true,
         defaultDescription: 'default',
       },
-      'bump-dependents': {
+      'exclude-dev-dependents': {
         describe:
-          "Which dependency edges are followed when bumping the dependents of changed packages: 'all' (default) follows every local dependency " +
-          "(dependencies, devDependencies, optionalDependencies, peerDependencies), 'dependencies' only follows the published dependencies " +
-          '(dependencies, optionalDependencies, peerDependencies) and ignores devDependencies.',
-        type: 'string',
-        choices: ['all', 'dependencies'],
-        requiresArg: true,
-        defaultDescription: 'all',
+          'Exclude packages that only list the changed package in their devDependencies when bumping the dependents of changed packages. ' +
+          'Dependents that declare it in dependencies, optionalDependencies or peerDependencies are still versioned.',
+        type: 'boolean',
       },
       y: {
         describe: 'Skip all confirmation prompts.',

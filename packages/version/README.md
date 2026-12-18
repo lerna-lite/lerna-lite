@@ -81,7 +81,7 @@ $ lerna version --scope my-component test
     - [`--allow-peer-dependencies-update`](#--allow-peer-dependencies-update)
     - [`--amend`](#--amend)
     - [`--build-metadata <buildMetadata>`](#--build-metadata)
-    - [`--bump-dependents <all|dependencies>`](#--bump-dependents-alldependencies)
+    - [`--exclude-dev-dependents`](#--exclude-dev-dependents)
     - [Comments on resolved issues/pull requests](#comments-on-resolved-issuespull-requests)
         - [`--comment-issue [msg]`](#--comment-issue-msg)
         - [`--comment-pull-request [msg]`](#--comment-pull-request-msg)
@@ -266,22 +266,22 @@ lerna version --build-metadata 001
 
 Build metadata must be [SemVer compatible](https://semver.org/#spec-item-10). When provided it will apply to all updated packages, irrespective of whether independent or fixed versioning is utilised. If prompted to choose package version bumps, you can request a custom version to alter or remove build metadata for specific packages.
 
-### `--bump-dependents <all|dependencies>`
+### `--exclude-dev-dependents`
 
 ```sh
-# default: every transitive dependent is versioned, including packages that only devDepend on a changed package
-lerna version --bump-dependents all
-
-# only version dependents that consume the changed package through dependencies, optionalDependencies or peerDependencies
-lerna version --bump-dependents dependencies
+lerna version --exclude-dev-dependents
 ```
 
-Controls which local dependency edges are followed when `lerna version` bumps the dependents of the changed packages. It can also be configured in `lerna.json` with `command.version.bumpDependents`.
-
-- `all` (default): every local dependency edge is followed (`dependencies`, `devDependencies`, `optionalDependencies` and `peerDependencies`), which is the historical behavior of Lerna-Lite.
-- `dependencies`: only the published dependency edges are followed (`dependencies`, `optionalDependencies` and `peerDependencies`). A package that only lists the changed package in its `devDependencies` is not versioned.
+By default, `lerna version` bumps every local dependent of a changed package, including packages that only list the changed package in their `devDependencies`. With `--exclude-dev-dependents`, those are skipped: a package is only bumped as a dependent when it declares the changed package in `dependencies`, `optionalDependencies` or `peerDependencies` (the dependency kinds its consumers actually install). It can also be configured in `lerna.json` with `command.version.excludeDevDependents`, and `lerna publish` (including `--canary`) honors it too.
 
 This is useful when a workspace package only uses another one to run its tests (a `workspace:*` devDependency, for example), as such a dependent would otherwise be released as a "Version bump only" patch without any consumer-facing change.
+
+Notes:
+
+- The dependent graph is still traversed transitively: a package that is reached only through a devDependency of a changed package is not bumped either (nor its own dependents).
+- In fixed versioning mode, a breaking change still bumps every package (`lerna version` versions all packages whenever any package has a breaking change), so this option only affects non-breaking releases there.
+- This only skips the matching dependents: `devDependencies` of the versioned packages are still bumped to the new version as usual.
+- **Explicit `workspace:` ranges on skipped packages are not rewritten.** Lerna-Lite only updates a package's manifest when that package is versioned. With `workspace:*`, `workspace:^` or `workspace:~` this is harmless (the spec always points at the local workspace version), but a range that pins a semver range such as `workspace:^1.0.0` stays at `^1.0.0` when the dependency moves to `2.0.0`: the local workspace package no longer satisfies it, so the skipped package's install (and anything using it, like tests in CI) will fail with an unsatisfied workspace range error until you update that range yourself. If you use `--exclude-dev-dependents`, prefer `workspace:*`/`workspace:^`/`workspace:~` in the `devDependencies` of packages you want skipped.
 
 ### Comments on resolved issues/pull requests
 

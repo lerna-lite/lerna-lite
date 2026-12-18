@@ -138,7 +138,7 @@ describe('collectUpdates()', () => {
     ]);
   });
 
-  it('constrains results by excluded devDependency dependents with bumpDependents: dependencies', () => {
+  it('constrains results by excluded devDependency dependents', () => {
     changedPackages.add('package-dag-1');
 
     const graph = buildGraph((pkg) => {
@@ -151,7 +151,7 @@ describe('collectUpdates()', () => {
     const execOpts = { cwd: '/test' };
 
     const updates = collectUpdates(pkgs, graph, execOpts, {
-      bumpDependents: 'dependencies',
+      excludeDevDependents: true,
     });
 
     expect(updates).toEqual([

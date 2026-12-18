@@ -38,13 +38,6 @@ export interface ChangelogPresetOptions {
 export type CommandType = '' | 'changed' | 'exec' | 'info' | 'init' | 'list' | 'publish' | 'run' | 'version';
 export type DependenciesType = 'dependencies' | 'devDependencies' | 'optionalDependencies' | 'peerDependencies';
 
-/**
- * Which dependency edges are followed when bumping the dependents of changed packages.
- * - `all` (default): every local dependency edge (`dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`)
- * - `dependencies`: only published dependency edges (`dependencies`, `optionalDependencies`, `peerDependencies`), ignoring `devDependencies`
- */
-export type BumpDependentsType = 'all' | 'dependencies';
-
 export interface DescribeRefOptions {
   /* Defaults to `process.cwd()` */
   cwd?: string;
@@ -158,9 +151,6 @@ export type NpaResolveResult = (npa.FileResult | npa.HostedGitResult | npa.URLRe
 
   /** the specifier part used when dealing with a `workspace:` protocol resource */
   workspaceSpec?: string;
-
-  /** the dependency collection (`dependencies`, `devDependencies`, `optionalDependencies` or `peerDependencies`) the specifier was declared in */
-  depType?: DependenciesType;
 };
 
 export type NpmClient = 'npm' | 'pnpm' | 'yarn' | 'bun';
@@ -277,8 +267,8 @@ export interface UpdateCollectorOptions {
 
   excludeDependents?: boolean;
 
-  /** Which dependency edges are followed when bumping the dependents of changed packages, defaults to `all` */
-  bumpDependents?: BumpDependentsType;
+  /** Exclude dependents that only list the changed package in their `devDependencies` when bumping dependents */
+  excludeDevDependents?: boolean;
 
   // Separator used within independent version tags, defaults to @
   tagVersionSeparator?: string;

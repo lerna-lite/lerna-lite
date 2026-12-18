@@ -604,8 +604,8 @@
             "buildMetadata": {
               "$ref": "#/$defs/commandOptions/version/buildMetadata"
             },
-            "bumpDependents": {
-              "$ref": "#/$defs/commandOptions/version/bumpDependents"
+            "excludeDevDependents": {
+              "$ref": "#/$defs/commandOptions/version/excludeDevDependents"
             },
             "commentIssues": {
               "$ref": "#/$defs/commandOptions/version/commentIssues"
@@ -1052,8 +1052,8 @@
     "amend": {
       "$ref": "#/$defs/commandOptions/version/amend"
     },
-    "bumpDependents": {
-      "$ref": "#/$defs/commandOptions/version/bumpDependents"
+    "excludeDevDependents": {
+      "$ref": "#/$defs/commandOptions/version/excludeDevDependents"
     },
     "conventionalBumpPrerelease": {
       "$ref": "#/$defs/commandOptions/version/conventionalBumpPrerelease"
@@ -1466,11 +1466,9 @@
           "requiresArg": true,
           "type": "string"
         },
-        "bumpDependents": {
-          "type": "string",
-          "enum": ["all", "dependencies"],
-          "default": "all",
-          "description": "During `lerna version`, controls which dependency edges are followed when bumping the dependents of changed packages: 'all' (default) follows `dependencies`, `devDependencies`, `optionalDependencies` and `peerDependencies`, while 'dependencies' only follows the published `dependencies`, `optionalDependencies` and `peerDependencies` (ignoring `devDependencies`)."
+        "excludeDevDependents": {
+          "type": "boolean",
+          "description": "During `lerna version` (and `lerna publish`), exclude packages that only list a changed package in their `devDependencies` from being bumped as dependents. Dependents that declare it in `dependencies`, `optionalDependencies` or `peerDependencies` are still versioned."
         },
         "commentIssues": {
           "anyOf": [{ "type": "string" }, { "type": "boolean" }],

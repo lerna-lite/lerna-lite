@@ -119,6 +119,39 @@ test('publish --canary', async () => {
   `);
 });
 
+test('publish --canary with --exclude-dev-dependents skips devDependency-only dependents', async () => {
+  const cwd = await initFixture('dev-dependency-dependents');
+
+  await Promise.all([gitTag(cwd, 'package-1@1.0.0'), gitTag(cwd, 'package-2@1.0.0'), gitTag(cwd, 'package-3@1.0.0')]);
+  await setupChanges(cwd, ['packages/package-1/all-your-base.js', 'belong to us']);
+
+  await new PublishCommand(createArgv(cwd, '--canary', '--exclude-dev-dependents'));
+
+  expect((writePackage as any).updatedVersions()).toMatchInlineSnapshot(`
+    {
+      "package-1": 1.0.1-alpha.0.SHA,
+      "package-2": 1.0.1-alpha.0.SHA,
+    }
+  `);
+});
+
+test('publish --canary bumps a devDependency-only dependent by default', async () => {
+  const cwd = await initFixture('dev-dependency-dependents');
+
+  await Promise.all([gitTag(cwd, 'package-1@1.0.0'), gitTag(cwd, 'package-2@1.0.0'), gitTag(cwd, 'package-3@1.0.0')]);
+  await setupChanges(cwd, ['packages/package-1/all-your-base.js', 'belong to us']);
+
+  await new PublishCommand(createArgv(cwd, '--canary'));
+
+  expect((writePackage as any).updatedVersions()).toMatchInlineSnapshot(`
+    {
+      "package-1": 1.0.1-alpha.0.SHA,
+      "package-2": 1.0.1-alpha.0.SHA,
+      "package-3": 1.0.1-alpha.0.SHA,
+    }
+  `);
+});
+
 test('publish --canary with auto-confirm --yes', async () => {
   const cwd = await initTaggedFixture('normal');
 

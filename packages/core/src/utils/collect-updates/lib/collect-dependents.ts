@@ -1,8 +1,7 @@
-import type { BumpDependentsType } from '../../../models/interfaces.js';
 import type { PackageGraphNode } from '../../../package-graph/lib/package-graph-node.js';
 
 interface CollectDependentsOptions {
-  bumpDependents?: BumpDependentsType;
+  excludeDevDependents?: boolean;
 }
 
 /**
@@ -17,15 +16,27 @@ interface CollectDependentsOptions {
  * @param {Set<import("@lerna/package-graph").PackageGraphNode>} nodes
  * @param {CollectDependentsOptions} [options]
  */
-export function collectDependents(nodes, { bumpDependents = 'all' }: CollectDependentsOptions = {}) {
+export function collectDependents(nodes, { excludeDevDependents = false }: CollectDependentsOptions = {}) {
   /** @type {typeof nodes} */
   const collected = new Set();
 
-  // with `bumpDependents: 'dependencies'`, only follow dependency edges that are part of the
-  // published package contract (`dependencies`, `optionalDependencies` and `peerDependencies`),
-  // ignoring `devDependencies` since consumers never install them
-  const isFollowedDependentEdge = (dependentNode: PackageGraphNode, dependencyName: string) =>
-    bumpDependents !== 'dependencies' || dependentNode.localDependencies.get(dependencyName)?.depType !== 'devDependencies';
+  // a dependency edge is ignored (with `excludeDevDependents`) when the dependent only lists the
+  // changed package in its `devDependencies`: consumers never install devDependencies, so the
+  // dependent does not need a new release. The check reads the dependent's manifest directly to
+  // leave the shared PackageGraph untouched.
+  const isIgnoredDependentEdge = (dependentNode: PackageGraphNode, dependencyName: string) => {
+    if (!excludeDevDependents) {
+      return false;
+    }
+    const { dependencies, optionalDependencies, peerDependencies, devDependencies } = dependentNode.pkg;
+
+    return (
+      Boolean(devDependencies?.[dependencyName]) &&
+      !dependencies?.[dependencyName] &&
+      !optionalDependencies?.[dependencyName] &&
+      !peerDependencies?.[dependencyName]
+    );
+  };
 
   nodes.forEach((currentNode) => {
     if (currentNode.localDependents.size === 0) {
@@ -38,15 +49,18 @@ export function collectDependents(nodes, { bumpDependents = 'all' }: CollectDepe
     const seen = new Set();
 
     /** @type {LocalDependentVisitor} */
-    const visit = (dependentNode, dependentName, siblingDependents) => {
+    const visit = (dependentNode, dependentName, siblingDependents, dependencyName) => {
       if (seen.has(dependentNode)) {
         return;
       }
 
       seen.add(dependentNode);
 
-      if (dependentNode === currentNode || siblingDependents.has(currentNode.name)) {
-        // a direct or transitive cycle, skip it
+      if (
+        dependentNode === currentNode ||
+        // a direct or transitive cycle, skip it; an ignored devDependency edge does not make a cycle
+        (siblingDependents.has(currentNode.name) && !isIgnoredDependentEdge(currentNode, dependencyName))
+      ) {
         return;
       }
 
@@ -58,8 +72,8 @@ export function collectDependents(nodes, { bumpDependents = 'all' }: CollectDepe
       const node = queue.shift();
 
       node.localDependents.forEach((dependentNode: PackageGraphNode, dependentName: string, siblingDependents) => {
-        if (isFollowedDependentEdge(dependentNode, node.name)) {
-          visit(dependentNode, dependentName, siblingDependents);
+        if (!isIgnoredDependentEdge(dependentNode, node.name)) {
+          visit(dependentNode, dependentName, siblingDependents, node.name);
         }
       });
     }

@@ -1,7 +1,7 @@
 import { log } from '@lerna-lite/npmlog';
 import npa from 'npm-package-arg';
 
-import type { DependenciesType, NpaResolveResult, NpmClient } from '../models/interfaces.js';
+import type { NpaResolveResult, NpmClient } from '../models/interfaces.js';
 import type { Package } from '../package.js';
 import { readWorkspaceCatalogConfig } from '../utils/catalog-utils.js';
 import { ValidationError } from '../validation-error.js';
@@ -85,37 +85,23 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
     }
 
     this.forEach((currentNode: PackageGraphNode, currentName: string) => {
-      // Build the dependency map per dependency kind (instead of merging them with a single
-      // `Object.assign`) so that we can tag every resolved edge with the kind it was declared as.
-      // A dependency declared in multiple collections keeps the precedence of the old merge order:
-      // `dependencies` > `peerDependencies` > `optionalDependencies` > `devDependencies`.
-      const graphDependencies: Record<string, { spec: string; depType: DependenciesType }> = {};
-      const dependencyCollections: Array<[DependenciesType, Record<string, string> | undefined]> =
+      const graphDependencies =
         graphType === 'dependencies'
-          ? [
-              ['optionalDependencies', currentNode.pkg.optionalDependencies],
-              ['dependencies', currentNode.pkg.dependencies],
-            ]
-          : [
-              ['devDependencies', currentNode.pkg.devDependencies],
-              ['optionalDependencies', currentNode.pkg.optionalDependencies],
-              ['peerDependencies', currentNode.pkg.peerDependencies],
-              ['dependencies', currentNode.pkg.dependencies],
-            ];
-
-      for (const [depType, dependencyCollection] of dependencyCollections) {
-        for (const [depName, spec] of Object.entries(dependencyCollection ?? {})) {
-          graphDependencies[depName] = { spec, depType };
-        }
-      }
+          ? Object.assign({}, currentNode.pkg.optionalDependencies, currentNode.pkg.dependencies)
+          : Object.assign(
+              {},
+              currentNode.pkg.devDependencies,
+              currentNode.pkg.optionalDependencies,
+              currentNode.pkg.peerDependencies,
+              currentNode.pkg.dependencies
+            );
 
       Object.keys(graphDependencies).forEach((depName) => {
         const depNode = this.get(depName);
-        const { spec: declaredSpec, depType } = graphDependencies[depName];
         // Yarn decided to ignore https://github.com/npm/npm/pull/15900 and implemented "link:"
         // As they apparently have no intention of being compatible, we have to do it for them.
         // @see https://github.com/yarnpkg/yarn/issues/4212
-        let spec = declaredSpec?.replace(/^link:/, 'file:') || '';
+        let spec = graphDependencies[depName]?.replace(/^link:/, 'file:') || '';
 
         // Yarn patch protocol handling: We swap out the patch URL with the regular semantic version.
         if (spec.startsWith('patch:')) {
@@ -160,7 +146,6 @@ export class PackageGraph extends Map<string, PackageGraphNode> {
         const resolved: NpaResolveResult = npa.resolve(depName, spec, currentNode.location);
         resolved.catalogSpec = originalCatalogSpec;
         resolved.workspaceSpec = originalWorkspaceSpec;
-        resolved.depType = depType;
 
         if (!depNode) {
           // it's an external dependency, store the resolution and bail
