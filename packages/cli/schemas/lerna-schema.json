@@ -41,6 +41,9 @@
             "conventionalGraduate": {
               "$ref": "#/$defs/commandOptions/shared/conventionalGraduate"
             },
+            "excludeDevDependents": {
+              "$ref": "#/$defs/commandOptions/version/excludeDevDependents"
+            },
             "forceConventionalGraduate": {
               "$ref": "#/$defs/commandOptions/shared/forceConventionalGraduate"
             },
@@ -1468,7 +1471,7 @@
         },
         "excludeDevDependents": {
           "type": "boolean",
-          "description": "During `lerna version` (and `lerna publish`), exclude packages that only list a changed package in their `devDependencies` from being bumped as dependents. Dependents that declare it in `dependencies`, `optionalDependencies` or `peerDependencies` are still versioned."
+          "description": "When selecting dependents in `lerna changed`, `lerna version` and `lerna publish`, skip edges declared only in `devDependencies`. Keep edges declared in `dependencies`, `optionalDependencies` or `peerDependencies`."
         },
         "commentIssues": {
           "anyOf": [{ "type": "string" }, { "type": "boolean" }],

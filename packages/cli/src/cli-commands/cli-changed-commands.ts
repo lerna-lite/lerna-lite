@@ -22,6 +22,10 @@ export default {
         describe: 'Detect currently prereleased packages that would change to a non-prerelease version.',
         // type must remain ambiguous because it is overloaded (boolean _or_ string _or_ array)
       },
+      'exclude-dev-dependents': {
+        describe: 'Exclude packages selected solely through local devDependencies.',
+        type: 'boolean',
+      },
       'force-conventional-graduate': {
         describe:
           'Always include all packages by specified by --conventional-graduate whether or not they are a prerelease or have changes since the previous version.',
