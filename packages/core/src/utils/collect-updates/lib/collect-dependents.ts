@@ -5,13 +5,6 @@ interface CollectDependentsOptions {
 }
 
 /**
- * @callback LocalDependentVisitor
- * @param {import("@lerna/package-graph").PackageGraphNode} dependentNode
- * @param {string} dependentName
- * @param {Map<string, import("@lerna/package-graph").PackageGraphNode>} siblingDependents
- */
-
-/**
  * Build a set of nodes that are dependents of the input set.
  * @param {Set<import("@lerna/package-graph").PackageGraphNode>} nodes
  * @param {CollectDependentsOptions} [options]
@@ -31,10 +24,10 @@ export function collectDependents(nodes, { excludeDevDependents = false }: Colle
     const { dependencies, optionalDependencies, peerDependencies, devDependencies } = dependentNode.pkg;
 
     return (
-      Boolean(devDependencies?.[dependencyName]) &&
-      !dependencies?.[dependencyName] &&
-      !optionalDependencies?.[dependencyName] &&
-      !peerDependencies?.[dependencyName]
+      Object.hasOwn(devDependencies ?? {}, dependencyName) &&
+      !Object.hasOwn(dependencies ?? {}, dependencyName) &&
+      !Object.hasOwn(optionalDependencies ?? {}, dependencyName) &&
+      !Object.hasOwn(peerDependencies ?? {}, dependencyName)
     );
   };
 
@@ -48,8 +41,7 @@ export function collectDependents(nodes, { excludeDevDependents = false }: Colle
     const queue = [currentNode];
     const seen = new Set();
 
-    /** @type {LocalDependentVisitor} */
-    const visit = (dependentNode, dependentName, siblingDependents, dependencyName) => {
+    const visit = (dependentNode: PackageGraphNode, dependencyNode: PackageGraphNode) => {
       if (seen.has(dependentNode)) {
         return;
       }
@@ -59,7 +51,7 @@ export function collectDependents(nodes, { excludeDevDependents = false }: Colle
       if (
         dependentNode === currentNode ||
         // a direct or transitive cycle, skip it; an ignored devDependency edge does not make a cycle
-        (siblingDependents.has(currentNode.name) && !isIgnoredDependentEdge(currentNode, dependencyName))
+        (dependencyNode.localDependents.has(currentNode.name) && !isIgnoredDependentEdge(currentNode, dependencyNode.name))
       ) {
         return;
       }
@@ -71,9 +63,9 @@ export function collectDependents(nodes, { excludeDevDependents = false }: Colle
     while (queue.length) {
       const node = queue.shift();
 
-      node.localDependents.forEach((dependentNode: PackageGraphNode, dependentName: string, siblingDependents) => {
+      node.localDependents.forEach((dependentNode: PackageGraphNode) => {
         if (!isIgnoredDependentEdge(dependentNode, node.name)) {
-          visit(dependentNode, dependentName, siblingDependents, node.name);
+          visit(dependentNode, node);
         }
       });
     }

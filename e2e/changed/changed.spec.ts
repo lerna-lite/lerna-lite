@@ -274,6 +274,45 @@ describe('lerna-changed', () => {
     });
   });
 
+  it('excludes dev-only dependents with --exclude-dev-dependents', async () => {
+    const fixture = await Fixture.create({
+      e2eRoot: process.env.E2E_ROOT!,
+      name: 'lerna-changed-exclude-dev-dependents',
+      packageManager: 'npm',
+      initializeGit: true,
+      lernaInit: true,
+      installDependencies: false,
+    });
+
+    try {
+      await fixture.createPackage({ name: 'shared' });
+      await fixture.createPackage({ name: 'runtime-consumer' });
+      await fixture.createPackage({ name: 'dev-consumer' });
+      await fixture.updateJson('packages/runtime-consumer/package.json', (json) => ({
+        ...json,
+        dependencies: { shared: '*' },
+      }));
+      await fixture.updateJson('packages/dev-consumer/package.json', (json) => ({
+        ...json,
+        devDependencies: { shared: '*' },
+      }));
+      await fixture.createInitialGitCommit();
+      await fixture.exec('git tag v0.0.0 -m v0.0.0');
+
+      await writeFile(join(fixture.getWorkspacePath(), 'packages/shared/feature.js'), 'export const feature = true;\n');
+      await fixture.exec('git add packages/shared/feature.js');
+      await fixture.exec('git commit -m "change shared"');
+
+      const baseline = await fixture.lerna('changed');
+      expect(baseline.stdout).toContain('dev-consumer');
+
+      const output = await fixture.lerna('changed --exclude-dev-dependents');
+      expect(output.stdout.trim().split(/\r?\n/).sort()).toEqual(['runtime-consumer', 'shared']);
+    } finally {
+      await fixture.destroy();
+    }
+  });
+
   describe('--include-merged-tags', () => {
     let fixture: Fixture;
 

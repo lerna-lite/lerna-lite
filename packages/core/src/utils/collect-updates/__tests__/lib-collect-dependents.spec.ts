@@ -151,3 +151,25 @@ test('excludeDevDependents ignores a devDependency edge when checking for cycles
 
   expect(Array.from(result).map((node: any) => node.name)).toEqual(['package-b', 'package-c']);
 });
+
+test.each([
+  ['devDependencies', []],
+  ['dependencies', ['package-b']],
+  ['optionalDependencies', ['package-b']],
+  ['peerDependencies', ['package-b']],
+] as const)('excludeDevDependents treats an empty %s specifier as declared', (dependencyType, expected) => {
+  const graph = new PackageGraph(
+    [
+      { name: 'package-a', version: '1.0.0' },
+      {
+        name: 'package-b',
+        version: '1.0.0',
+        devDependencies: { 'package-a': '*' },
+        [dependencyType]: { 'package-a': '' },
+      },
+    ].map((json) => new Package(json, `/test/packages/${json.name}`, '/test'))
+  );
+  const candidates = new Set([graph.get('package-a')]);
+
+  expect(Array.from(collectDependents(candidates, { excludeDevDependents: true }), (node: any) => node.name)).toEqual(expected);
+});

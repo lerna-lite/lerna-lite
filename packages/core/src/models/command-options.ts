@@ -1,6 +1,9 @@
 import type { ArboristLoadOption, ChangelogPresetOptions, NpmClient, RemoteClientType } from './interfaces.js';
 
 export interface ChangedCommandOption {
+  /** Exclude packages selected solely through local devDependencies. */
+  excludeDevDependents?: boolean;
+
   /** use conventional-changelog to determine version bump and generate CHANGELOG. */
   conventionalCommits?: boolean;
 
