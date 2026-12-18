@@ -1,0 +1,4 @@
+{
+  "name": "dev-dependency-dependents",
+  "description": "a package that only devDepends on a changed package (via workspace:*) should not be versioned when bumpDependents is 'dependencies'"
+}

@@ -306,6 +306,12 @@ export default {
         requiresArg: true,
         defaultDescription: 'default',
       },
+      'exclude-dev-dependents': {
+        describe:
+          'Exclude packages that only list the changed package in their devDependencies when bumping the dependents of changed packages. ' +
+          'Dependents that declare it in dependencies, optionalDependencies or peerDependencies are still versioned.',
+        type: 'boolean',
+      },
       y: {
         describe: 'Skip all confirmation prompts.',
         alias: 'yes',

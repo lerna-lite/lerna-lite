@@ -604,6 +604,9 @@
             "buildMetadata": {
               "$ref": "#/$defs/commandOptions/version/buildMetadata"
             },
+            "excludeDevDependents": {
+              "$ref": "#/$defs/commandOptions/version/excludeDevDependents"
+            },
             "commentIssues": {
               "$ref": "#/$defs/commandOptions/version/commentIssues"
             },
@@ -1049,6 +1052,9 @@
     "amend": {
       "$ref": "#/$defs/commandOptions/version/amend"
     },
+    "excludeDevDependents": {
+      "$ref": "#/$defs/commandOptions/version/excludeDevDependents"
+    },
     "conventionalBumpPrerelease": {
       "$ref": "#/$defs/commandOptions/version/conventionalBumpPrerelease"
     },
@@ -1459,6 +1465,10 @@
           "describe": "Apply semver-compatible build metadata to the release",
           "requiresArg": true,
           "type": "string"
+        },
+        "excludeDevDependents": {
+          "type": "boolean",
+          "description": "During `lerna version` (and `lerna publish`), exclude packages that only list a changed package in their `devDependencies` from being bumped as dependents. Dependents that declare it in `dependencies`, `optionalDependencies` or `peerDependencies` are still versioned."
         },
         "commentIssues": {
           "anyOf": [{ "type": "string" }, { "type": "boolean" }],

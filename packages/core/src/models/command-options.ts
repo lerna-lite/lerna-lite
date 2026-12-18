@@ -217,6 +217,9 @@ export interface VersionCommandOption {
   /** optionally exclude sub-packages when versioning */
   independentSubpackages?: boolean;
 
+  /** Exclude dependents that only list the changed package in their `devDependencies` when bumping dependents */
+  excludeDevDependents?: boolean;
+
   /** Always include targeted packages in versioning operations, skipping default logic. */
   forcePublish?: boolean | string;
 

@@ -551,6 +551,7 @@ export class PublishCommand extends Command<PublishCommandOption> {
         includeMergedTags,
         isIndependent,
         describeTag,
+        excludeDevDependents: this.options.excludeDevDependents,
         // private packages are never published, don't bother describing their refs.
       } as UpdateCollectorOptions).filter((node) => !node.pkg.private)
     );

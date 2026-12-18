@@ -1138,6 +1138,71 @@ describe('VersionCommand', () => {
     expect(patch).toMatchSnapshot();
   });
 
+  describe('--exclude-dev-dependents', () => {
+    const setupChange = async (testDir: string) => {
+      await gitTag(testDir, 'package-1@1.0.0');
+      await gitTag(testDir, 'package-2@1.0.0');
+      await gitTag(testDir, 'package-3@1.0.0');
+      await outputFile(join(testDir, 'packages/package-1/hello.js'), 'world');
+      await gitAdd(testDir, '.');
+      await gitCommit(testDir, 'feat: hello');
+    };
+
+    it('versions a package that only devDepends on a changed package by default', async () => {
+      const testDir = await initFixture('dev-dependency-dependents');
+      await setupChange(testDir);
+
+      (collectUpdates as Mock).mockImplementationOnce(collectUpdatesActual);
+
+      await new VersionCommand(createArgv(testDir, '--bump', 'major', '--yes'));
+
+      expect((writePackage as any).updatedVersions()).toEqual({
+        'package-1': '2.0.0',
+        'package-2': '2.0.0',
+        // package-3 only lists package-1 as a workspace:* devDependency
+        'package-3': '2.0.0',
+      });
+    });
+
+    it('does not version a package that only devDepends on a changed package with --exclude-dev-dependents', async () => {
+      const testDir = await initFixture('dev-dependency-dependents');
+      await setupChange(testDir);
+
+      (collectUpdates as Mock).mockImplementationOnce(collectUpdatesActual);
+
+      await new VersionCommand(createArgv(testDir, '--bump', 'major', '--yes', '--exclude-dev-dependents'));
+
+      expect((writePackage as any).updatedVersions()).toEqual({
+        'package-1': '2.0.0',
+        // package-2 really depends on package-1
+        'package-2': '2.0.0',
+        // package-3 only devDepends on package-1
+      });
+    });
+
+    it('reads command.version.excludeDevDependents from lerna.json', async () => {
+      const testDir = await initFixture('dev-dependency-dependents');
+      await outputJson(join(testDir, 'lerna.json'), {
+        version: 'independent',
+        command: {
+          version: {
+            excludeDevDependents: true,
+          },
+        },
+      });
+      await setupChange(testDir);
+
+      (collectUpdates as Mock).mockImplementationOnce(collectUpdatesActual);
+
+      await new VersionCommand(createArgv(testDir, '--bump', 'major', '--yes'));
+
+      expect((writePackage as any).updatedVersions()).toEqual({
+        'package-1': '2.0.0',
+        'package-2': '2.0.0',
+      });
+    });
+  });
+
   it('versions all packages with cycles', async () => {
     const testDir = await initFixture('cycle-parent');
 

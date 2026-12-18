@@ -267,6 +267,9 @@ export interface UpdateCollectorOptions {
 
   excludeDependents?: boolean;
 
+  /** Exclude dependents that only list the changed package in their `devDependencies` when bumping dependents */
+  excludeDevDependents?: boolean;
+
   // Separator used within independent version tags, defaults to @
   tagVersionSeparator?: string;
 
