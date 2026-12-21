@@ -4,6 +4,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.10.0](https://github.com/lerna-lite/lerna-lite/compare/v5.9.2...v5.10.0) (2026-12-21)
+
+### Features
+
+* **core:** add opt-in bumpDependents option to skip devDependency dependents ([#1486](https://github.com/lerna-lite/lerna-lite/issues/1486)) ([9fa10a1](https://github.com/lerna-lite/lerna-lite/commit/9fa10a152ed686eb153d39354791372d696ba49d)) - by @SBoudrias
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1488](https://github.com/lerna-lite/lerna-lite/issues/1488)) ([c2eb23d](https://github.com/lerna-lite/lerna-lite/commit/c2eb23dd76ee4cb9e87c64af74f69fc89b32e186)) - by @renovate[bot]
+
 ## [5.9.2](https://github.com/lerna-lite/lerna-lite/compare/v5.9.1...v5.9.2) (2026-12-12)
 
 ### Bug Fixes
