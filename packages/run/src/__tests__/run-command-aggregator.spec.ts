@@ -8,6 +8,7 @@ import { npmRunScript, npmRunScriptStreaming } from '../lib/npm-run-script.js';
 
 let procCount = 0;
 const fakeProcs: any[] = [];
+let stdoutChunks: Array<string | Buffer> | undefined;
 
 vi.mock('node:child_process', () => ({
   spawn: vi.fn(() => {
@@ -23,7 +24,7 @@ vi.mock('node:child_process', () => ({
           if (event === 'data' && !stdoutEmitted) {
             stdoutEmitted = true;
             setTimeout(() => {
-              cb(`output from proc ${procId}\n`);
+              (stdoutChunks ?? [`output from proc ${procId}\n`]).forEach((chunk) => cb(chunk));
             }, 0);
           }
         },
@@ -128,6 +129,23 @@ describe('RunCommand', () => {
     beforeEach(() => {
       procCount = 0;
       fakeProcs.length = 0;
+      stdoutChunks = undefined;
+    });
+
+    it('keeps a multi-byte character intact when it is split across stdout chunks', async () => {
+      const testDir = await initFixture('basic');
+      // "café" where the 2 bytes of "é" (0xc3 0xa9) arrive in different chunks, then a following chunk
+      stdoutChunks = [Buffer.from([0x63, 0x61, 0x66, 0xc3]), Buffer.from([0xa9, 0x0a]), Buffer.from('next line\n')];
+      const command = new RunCommand(createArgv(testDir, 'my-script', '--parallel', '--aggregate-output'));
+      await command;
+
+      await command.initialize();
+      await command.execute();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const output = (logOutput as any).logged();
+      expect(output).toContain('café\nnext line\n');
+      expect(output).not.toContain('\ufffd');
     });
 
     it('buffers and prints output after each parallel process finishes', async () => {
