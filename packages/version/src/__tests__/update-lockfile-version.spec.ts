@@ -1,8 +1,8 @@
 import { promises as fsPromises } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
-import { type Package, execPackageManager, execPackageManagerSync, Project, pathExistsSync, readJson, readJsonSync } from '@lerna-lite/core';
+import { Package, execPackageManager, execPackageManagerSync, Project, pathExistsSync, readJson, readJsonSync } from '@lerna-lite/core';
 import { log } from '@lerna-lite/npmlog';
 import { initFixtureFactory } from '@lerna-test/helpers';
 import { beforeEach, afterEach, describe, expect, it, test, vi, type Mock } from 'vitest';
@@ -147,6 +147,71 @@ describe('npm modern lock file', () => {
     const lockfile = { dependencies: { local: `${prefix}1.0.0` } };
     updateNpmLockFileVersion2(lockfile, 'local', '2.0.0');
     expect(lockfile.dependencies.local).toBe(`${prefix}2.0.0`);
+  });
+
+  test('only updates dependency ranges and not other fields keyed by the package name', () => {
+    const lockfile = {
+      packages: {
+        'packages/local': { version: '1.0.0', bin: { local: 'cli.js' } },
+        'packages/other': { dependencies: { local: '^1.0.0' }, peerDependencies: { local: '>=1.0.0' } },
+      },
+      dependencies: { other: { requires: { local: '^1.0.0' } } },
+    };
+    updateNpmLockFileVersion2(lockfile, 'local', '2.0.0');
+    expect(lockfile).toEqual({
+      packages: {
+        'packages/local': { version: '1.0.0', bin: { local: 'cli.js' } },
+        'packages/other': { dependencies: { local: '^2.0.0' }, peerDependencies: { local: '>=1.0.0' } },
+      },
+      dependencies: { other: { requires: { local: '^2.0.0' } } },
+    });
+  });
+
+  test('updates the package entry that npm writes without a name when it matches the folder', () => {
+    const rootPath = resolve('/root');
+    const pkg = new Package(
+      { name: 'local', version: '2.0.0', bin: { local: 'cli.js' }, peerDependencies: { other: '^2.0.0' } } as any,
+      join(rootPath, 'packages', 'local'),
+      rootPath
+    );
+    const lockfile = {
+      packages: {
+        '': { name: 'root' },
+        'node_modules/local': { resolved: 'packages/local', link: true },
+        'packages/local': { version: '1.0.0', bin: { local: 'cli.js' }, peerDependencies: { other: '^1.0.0' } },
+      },
+    };
+    updateTempModernLockfileVersion(pkg, lockfile);
+    expect(lockfile.packages).toEqual({
+      '': { name: 'root' },
+      'node_modules/local': { resolved: 'packages/local', link: true },
+      'packages/local': { version: '2.0.0', bin: { local: 'cli.js' }, peerDependencies: { other: '^2.0.0' } },
+    });
+  });
+
+  test.each([
+    ['dependency first', ['lib', 'plugin']],
+    ['dependent first', ['plugin', 'lib']],
+  ])('keeps the peer range of a workspace package when both are updated, %s', (_, order) => {
+    const rootPath = resolve('/root');
+    const createPackage = (manifest: any) => new Package(manifest, join(rootPath, 'packages', manifest.name), rootPath);
+    const packages: Record<string, Package> = {
+      lib: createPackage({ name: 'lib', version: '2.0.0' }),
+      plugin: createPackage({ name: 'plugin', version: '2.0.0', peerDependencies: { lib: '>=1.5.0' } }),
+    };
+    const lockfile = {
+      packages: {
+        'packages/lib': { version: '1.0.0' },
+        'packages/plugin': { version: '1.0.0', peerDependencies: { lib: '>=1.0.0' } },
+      },
+    };
+    for (const name of order) {
+      updateTempModernLockfileVersion(packages[name], lockfile);
+    }
+    expect(lockfile.packages).toEqual({
+      'packages/lib': { version: '2.0.0' },
+      'packages/plugin': { version: '2.0.0', peerDependencies: { lib: '>=1.5.0' } },
+    });
   });
 
   test('updateModernLockfileVersion v2 in project root', async () => {
