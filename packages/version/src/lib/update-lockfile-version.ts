@@ -1,12 +1,15 @@
 import { promises } from 'node:fs';
 import { EOL } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import type { NpmClient, Package } from '@lerna-lite/core';
-import { execPackageManager, execPackageManagerSync, readJson } from '@lerna-lite/core';
+import { execPackageManager, execPackageManagerSync, readJson, slash } from '@lerna-lite/core';
 import { log } from '@lerna-lite/npmlog';
 import { isGreaterThanOrEqual } from 'verkit';
 import { writeJsonFile } from 'write-json-file';
+
+/** Lock file fields that map a dependency name to its version range, `peerDependencies` are not always updated in `package.json` */
+const DEPENDENCY_FIELDS = new Set(['dependencies', 'devDependencies', 'optionalDependencies', 'requires']);
 
 /**
  * From a folder path provided, try to load a `package-lock.json` file if it exists.
@@ -77,6 +80,15 @@ export function updateTempModernLockfileVersion(pkg: Package, projLockFileObj: a
   // OR "lockfileVersion" >= 2 in the project root, will have a global package lock file located in the root folder and is formatted
   if (projLockFileObj) {
     updateNpmLockFileVersion2(projLockFileObj, pkg.name, pkg.version);
+
+    // npm does not write the package name when it is the same as its folder name, so we have to find the package by its location
+    const lockedPkg = projLockFileObj.packages?.[slash(relative(pkg.rootPath, pkg.location))];
+    if (lockedPkg?.version !== undefined) {
+      lockedPkg.version = pkg.version;
+    }
+    if (lockedPkg?.peerDependencies) {
+      lockedPkg.peerDependencies = pkg.peerDependencies;
+    }
   }
 }
 
@@ -99,15 +111,16 @@ export async function saveUpdatedLockJsonFile(filePath: string, updateLockFileOb
  * @param {Object} obj
  * @param {String} pkgName
  * @param {String} newVersion
+ * @param {String} [parentKey] key of `obj` in its parent object
  */
-export function updateNpmLockFileVersion2(obj: any, pkgName: string, newVersion: string) {
+export function updateNpmLockFileVersion2(obj: any, pkgName: string, newVersion: string, parentKey = '') {
   if (typeof obj === 'object' && pkgName && newVersion) {
     for (const k in obj) {
       if (typeof obj[k] === 'object' && obj[k] !== null) {
-        updateNpmLockFileVersion2(obj[k], pkgName, newVersion);
+        updateNpmLockFileVersion2(obj[k], pkgName, newVersion, k);
       } else {
-        if (k === pkgName) {
-          // e.g.: "@lerna-lite/core": "^0.1.2",
+        if (k === pkgName && DEPENDENCY_FIELDS.has(parentKey)) {
+          // e.g.: "dependencies": { "@lerna-lite/core": "^0.1.2" }
           const [_, versionPrefix = '', _versionStr] = obj[k].match(/^([\^~])?(.*)$/) || [];
           obj[k] = `${versionPrefix}${newVersion}`;
         } else if (k === 'name' && obj[k] === pkgName && obj['version'] !== undefined) {
