@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { resolve as pathResolve } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 
 import type { CommandType, FilterOptions, Package, ProjectConfig, RunCommandOption } from '@lerna-lite/core';
 import { colorize, Command, getFilteredPackages, logOutput, runTopologically, ValidationError } from '@lerna-lite/core';
@@ -210,10 +211,14 @@ export class RunCommand extends Command<RunCommandOption & FilterOptions> {
           const cmd = this.npmClient || 'npm';
           const args = ['run', this.script, ...this.args];
           const proc = spawn(cmd, args, { cwd: pkg.location, env: process.env });
-          proc.stdout.on('data', (chunk) => buffers.push(chunk.toString()));
-          proc.stderr.on('data', (chunk) => buffers.push(chunk.toString()));
+          // one decoder per stream, so a multi-byte character split across 2 chunks is not corrupted
+          const stdoutDecoder = new StringDecoder('utf8');
+          const stderrDecoder = new StringDecoder('utf8');
+          proc.stdout.on('data', (chunk) => buffers.push(stdoutDecoder.write(chunk)));
+          proc.stderr.on('data', (chunk) => buffers.push(stderrDecoder.write(chunk)));
 
           await new Promise((resolve) => proc.on('close', resolve));
+          buffers.push(stdoutDecoder.end(), stderrDecoder.end());
           const output = `\n[${pkg.name}]\n${buffers.join('')}`;
           const failed = proc.exitCode !== 0;
 
