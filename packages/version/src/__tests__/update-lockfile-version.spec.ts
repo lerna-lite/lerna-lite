@@ -189,6 +189,31 @@ describe('npm modern lock file', () => {
     });
   });
 
+  test.each([
+    ['dependency first', ['lib', 'plugin']],
+    ['dependent first', ['plugin', 'lib']],
+  ])('keeps the peer range of a workspace package when both are updated, %s', (_, order) => {
+    const rootPath = resolve('/root');
+    const createPackage = (manifest: any) => new Package(manifest, join(rootPath, 'packages', manifest.name), rootPath);
+    const packages: Record<string, Package> = {
+      lib: createPackage({ name: 'lib', version: '2.0.0' }),
+      plugin: createPackage({ name: 'plugin', version: '2.0.0', peerDependencies: { lib: '>=1.5.0' } }),
+    };
+    const lockfile = {
+      packages: {
+        'packages/lib': { version: '1.0.0' },
+        'packages/plugin': { version: '1.0.0', peerDependencies: { lib: '>=1.0.0' } },
+      },
+    };
+    for (const name of order) {
+      updateTempModernLockfileVersion(packages[name], lockfile);
+    }
+    expect(lockfile.packages).toEqual({
+      'packages/lib': { version: '2.0.0' },
+      'packages/plugin': { version: '2.0.0', peerDependencies: { lib: '>=1.5.0' } },
+    });
+  });
+
   test('updateModernLockfileVersion v2 in project root', async () => {
     const mockVersion = '2.4.0';
     const cwd = await initFixture('lockfile-version2');
