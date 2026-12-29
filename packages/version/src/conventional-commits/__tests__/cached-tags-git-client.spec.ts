@@ -162,9 +162,7 @@ describe('VersionCommand tag caching', () => {
         return (async function* () {
           for (let i = 0; i < 100; i += 1) {
             chunksConsumed += 1;
-            yield Buffer.from(
-              i === 0 ? 'commit 0000000000000000000000000000000000000001 (tag: v1.0.0)\n' : `commit ${String(i + 1).padStart(40, '0')}\n`
-            );
+            yield Buffer.from(i === 0 ? 'tag: v1.0.0\n' : '\n');
           }
         })();
       }
@@ -172,9 +170,10 @@ describe('VersionCommand tag caching', () => {
     });
 
     try {
-      const result = await new VersionCommand(
+      const result = new VersionCommand(
         createArgv(cwd, '--conventional-commits', '--no-changelog', '--yes', '--no-push', '--no-git-tag-version')
       );
+      await result;
 
       expect(result.updates).toHaveLength(1);
       expect(result.updatesVersions?.get('package-2')).toBe('1.1.0');
