@@ -170,9 +170,7 @@ describe('VersionCommand tag caching', () => {
     });
 
     try {
-      const result = new VersionCommand(
-        createArgv(cwd, '--conventional-commits', '--no-changelog', '--yes', '--no-push', '--no-git-tag-version')
-      );
+      const result = new VersionCommand(createArgv(cwd, '--conventional-commits', '--no-changelog', '--yes', '--no-push', '--no-git-tag-version'));
       await result;
 
       expect(result.updates).toHaveLength(1);
