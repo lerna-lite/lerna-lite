@@ -4,6 +4,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.10.1](https://github.com/lerna-lite/lerna-lite/compare/v5.10.0...v5.10.1) (2026-12-31)
+
+### Bug Fixes
+
+* **run:** preserve UTF-8 characters across output chunks ([#1489](https://github.com/lerna-lite/lerna-lite/issues/1489)) ([e04bcb2](https://github.com/lerna-lite/lerna-lite/commit/e04bcb2cd6effb7f3a1f86729a0813e5dc26e23d)) - by @monlex13
+
 ## [5.10.0](https://github.com/lerna-lite/lerna-lite/compare/v5.9.2...v5.10.0) (2026-12-21)
 
 **Note:** Version bump only for package @lerna-lite/run

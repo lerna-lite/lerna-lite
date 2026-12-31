@@ -4,6 +4,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.10.1](https://github.com/lerna-lite/lerna-lite/compare/v5.10.0...v5.10.1) (2026-12-31)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1493](https://github.com/lerna-lite/lerna-lite/issues/1493)) ([8d7343d](https://github.com/lerna-lite/lerna-lite/commit/8d7343d5b99314a8b40c208fef26ea6779d67403)) - by @renovate[bot]
+* **deps:** update conventional-changelog packages ([#1492](https://github.com/lerna-lite/lerna-lite/issues/1492)) ([e09a8f8](https://github.com/lerna-lite/lerna-lite/commit/e09a8f8ee1e4466bb7562b27c80d7a5de64b031d)) - by @renovate[bot]
+* **run:** preserve UTF-8 characters across output chunks ([#1489](https://github.com/lerna-lite/lerna-lite/issues/1489)) ([e04bcb2](https://github.com/lerna-lite/lerna-lite/commit/e04bcb2cd6effb7f3a1f86729a0813e5dc26e23d)) - by @monlex13
+* **version:** keep `bin` and peer ranges when updating npm lock file ([#1490](https://github.com/lerna-lite/lerna-lite/issues/1490)) ([bb2eec6](https://github.com/lerna-lite/lerna-lite/commit/bb2eec60119717e5c086213bbec939adc0591685)) - by @leoschifrin
+
 ## [5.10.0](https://github.com/lerna-lite/lerna-lite/compare/v5.9.2...v5.10.0) (2026-12-21)
 
 ### Features

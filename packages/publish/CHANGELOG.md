@@ -4,6 +4,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.10.1](https://github.com/lerna-lite/lerna-lite/compare/v5.10.0...v5.10.1) (2026-12-31)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1493](https://github.com/lerna-lite/lerna-lite/issues/1493)) ([8d7343d](https://github.com/lerna-lite/lerna-lite/commit/8d7343d5b99314a8b40c208fef26ea6779d67403)) - by @renovate[bot]
+
 ## [5.10.0](https://github.com/lerna-lite/lerna-lite/compare/v5.9.2...v5.10.0) (2026-12-21)
 
 ### Features
